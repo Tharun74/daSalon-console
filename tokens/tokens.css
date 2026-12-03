@@ -1,0 +1,116 @@
+/* ==========================================================================
+   da Salon Console: design tokens (load AFTER vendor/notionkit/notionkit.css)
+
+   NotionKit owns the base tokens (--nk-*): surfaces, text, borders, accent,
+   the nine hues, shadows, font stacks. This file adds ONLY:
+     1. layout/type/spacing/radius tokens NotionKit leaves implicit  (--ds-*)
+     2. the mandatory da Salon semantic colour mapping (DESIGN.md §2.2) (--ds-*)
+   Every --ds-* colour is an alias of an --nk-* token, so light/dark switching
+   is automatic. Never put a literal colour in this file.
+   ========================================================================== */
+
+:root {
+  /* ---- Layout ---- */
+  --nk-page-full-max: 1600px;          /* cap for .nk-page.full on data screens */
+  --ds-rail-width: 320px;              /* account page Related rail */
+  --ds-split-list-width: 320px;        /* split view: accounts list column */
+  --ds-topbar-height: 45px;
+  --ds-row-table: 36px;
+  --ds-row-tree: 28px;
+  --ds-row-prop: 34px;
+  --ds-row-touch: 44px;
+  --ds-page-pad-x: 32px;               /* .nk-page.full side padding ≥1280px */
+
+  /* ---- Spacing (4px grid) ---- */
+  --ds-space-0-5: 2px;
+  --ds-space-1: 4px;
+  --ds-space-1-5: 6px;
+  --ds-space-2: 8px;
+  --ds-space-2-5: 10px;
+  --ds-space-3: 12px;
+  --ds-space-3-5: 14px;
+  --ds-space-4: 16px;
+  --ds-space-5: 20px;
+  --ds-space-6: 24px;
+  --ds-space-8: 32px;
+  --ds-space-10: 40px;
+  --ds-space-12: 48px;
+  --ds-space-16: 64px;
+  --ds-space-24: 96px;
+  --ds-space-30: 120px;
+
+  /* ---- Radius ---- */
+  --ds-radius-tag: 3px;
+  --ds-radius-control: var(--nk-radius); /* 6px */
+  --ds-radius-card: 8px;
+  --ds-radius-popover: 10px;
+  --ds-radius-overlay: 12px;
+  --ds-radius-round: 9999px;
+
+  /* ---- Type scale ---- */
+  --ds-font: var(--nk-font);
+  --ds-font-mono: var(--nk-font-mono);
+  --ds-text-page-title: 700 40px/1.2 var(--nk-font);
+  --ds-text-peek-title: 700 32px/1.2 var(--nk-font);
+  --ds-text-h1: 600 30px/1.3 var(--nk-font);
+  --ds-text-h2: 600 24px/1.3 var(--nk-font);
+  --ds-text-h3: 600 20px/1.3 var(--nk-font);
+  --ds-text-body: 400 16px/1.5 var(--nk-font);
+  --ds-text-ui: 400 14px/20px var(--nk-font);
+  --ds-text-ui-medium: 500 14px/20px var(--nk-font);
+  --ds-text-meta: 400 12px/16px var(--nk-font);
+  --ds-text-section-label: 500 12px/16px var(--nk-font);
+  --ds-text-badge: 500 11px/14px var(--nk-font);
+
+  /* ---- Motion ---- */
+  --ds-ease: ease;
+  --ds-ease-out: cubic-bezier(.2, .8, .25, 1);
+  --ds-dur-hover: .12s;
+  --ds-dur-overlay: .18s;
+  --ds-dur-panel: .24s;
+
+  /* ======================================================================
+     Semantic colour mapping (DESIGN.md §2.2). Use these in code, e.g.
+     background: var(--ds-stage-qualified-bg); color: var(--ds-stage-qualified-text)
+     ====================================================================== */
+
+  /* Stage */
+  --ds-stage-prospect-bg: var(--nk-tag-gray-bg);         --ds-stage-prospect-text: var(--nk-tag-gray-text);
+  --ds-stage-contacted-bg: var(--nk-tag-brown-bg);       --ds-stage-contacted-text: var(--nk-tag-brown-text);
+  --ds-stage-visited-bg: var(--nk-tag-orange-bg);        --ds-stage-visited-text: var(--nk-tag-orange-text);
+  --ds-stage-qualified-bg: var(--nk-tag-yellow-bg);      --ds-stage-qualified-text: var(--nk-tag-yellow-text);
+  --ds-stage-onboarded-bg: var(--nk-tag-blue-bg);        --ds-stage-onboarded-text: var(--nk-tag-blue-text);
+  --ds-stage-activated-bg: var(--nk-tag-purple-bg);      --ds-stage-activated-text: var(--nk-tag-purple-text);
+  --ds-stage-subscribed-bg: var(--nk-tag-green-bg);      --ds-stage-subscribed-text: var(--nk-tag-green-text);
+  --ds-stage-not-interested-bg: var(--nk-tag-red-bg);    --ds-stage-not-interested-text: var(--nk-tag-red-text);
+  --ds-stage-on-hold-bg: var(--nk-tag-gray-bg);          --ds-stage-on-hold-text: var(--nk-tag-gray-text);
+  --ds-stage-churned-bg: var(--nk-tag-red-bg);           --ds-stage-churned-text: var(--nk-tag-red-text);
+
+  /* Priority */
+  --ds-priority-critical-bg: var(--nk-tag-red-bg);       --ds-priority-critical-text: var(--nk-tag-red-text);
+  --ds-priority-high-bg: var(--nk-tag-orange-bg);        --ds-priority-high-text: var(--nk-tag-orange-text);
+  --ds-priority-medium-bg: var(--nk-tag-yellow-bg);      --ds-priority-medium-text: var(--nk-tag-yellow-text);
+  --ds-priority-low-bg: var(--nk-tag-gray-bg);           --ds-priority-low-text: var(--nk-tag-gray-text);
+
+  /* Qualification */
+  --ds-qual-unqualified-bg: var(--nk-tag-gray-bg);       --ds-qual-unqualified-text: var(--nk-tag-gray-text);
+  --ds-qual-qualified-bg: var(--nk-tag-green-bg);        --ds-qual-qualified-text: var(--nk-tag-green-text);
+  --ds-qual-disqualified-bg: var(--nk-tag-red-bg);       --ds-qual-disqualified-text: var(--nk-tag-red-text);
+
+  /* Task due state: text colours, not tags */
+  --ds-due-overdue: var(--nk-color-red);
+  --ds-due-today: var(--nk-color-orange);
+  --ds-due-upcoming: var(--nk-text);
+  --ds-due-none: var(--nk-text-tertiary);
+  --ds-due-done: var(--nk-text-tertiary);
+
+  /* Health score */
+  --ds-health-good: var(--nk-color-green);
+  --ds-health-fair: var(--nk-color-yellow);
+  --ds-health-poor: var(--nk-color-red);
+
+  /* Related rail and stage-path track */
+  --ds-rail-bg: var(--nk-bg-sidebar);
+  --ds-rail-border: var(--nk-border);
+  --ds-path-track: var(--nk-bg-callout);
+}
