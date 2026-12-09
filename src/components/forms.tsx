@@ -1,6 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Button, DateTimeField, FieldLabel, FormOverlay, LabelField, PhoneField, Picker, PincodeInput, TextInput } from "./ui";
+import { ResponsiveDialog, ResponsiveDialogContent, ResponsiveDialogTitle } from "@/vendor/dice-ui/ui/responsive-dialog";
+import { usePending } from "@/vendor/dice-ui/components/pending";
+
+import { cloneElement, isValidElement, useId, useState, type ReactElement, type ReactNode } from "react";
 import { Check, Plus, X } from "lucide-react";
 import {
   contactRoles, defaultView, noteTypes, priorities, qualifications, reasons, roleNames, seatSizes,
@@ -20,28 +24,35 @@ export const choice = <T extends readonly string[]>(f:FormData,key:string,option
   return value;
 };
 export function Row({label,children,wide=false}:{label:string;children:ReactNode;wide?:boolean}) {
-  return <label className={"form-row "+(wide?"wide":"")}><span>{label}</span>{children}</label>;
+  const id = useId();
+  const control = isValidElement(children) && typeof children.type === "string"
+    ? cloneElement(children as ReactElement<{"aria-labelledby"?: string}>, {"aria-labelledby": id})
+    : children;
+  return <div className={"form-row "+(wide?"wide":"")}><span id={id}>{label}</span>
+    <FieldLabel.Provider value={id}>{control}</FieldLabel.Provider>
+  </div>;
 }
 export function Input({name,value,placeholder,required=false,type="text",readOnly=false,min,max}:{
   name:string;value?:string|number;placeholder?:string;required?:boolean;type?:string;readOnly?:boolean;min?:number;max?:number;
-}) { return <input name={name} defaultValue={value} placeholder={placeholder} className="nk-input" type={type} required={required} readOnly={readOnly} min={min} max={max}/>; }
+}) {
+  if (type === "datetime-local") return <DateTimeField name={name} value={value === undefined ? undefined : String(value)} required={required} readOnly={readOnly}/>;
+  return <TextInput name={name} defaultValue={value} placeholder={placeholder} className="ds-input" type={type} required={required} readOnly={readOnly} min={min} max={max}/>;
+}
 export function Select({name,value,options,empty,required=false,onChange,disabled=false}:{
   name:string;value?:string;options:readonly (string|{id:string;name:string})[];empty?:string;required?:boolean;onChange?:(value:string)=>void;disabled?:boolean;
 }) {
-  return <select name={name} defaultValue={value??""} className="nk-select" required={required} disabled={disabled} onChange={onChange?e=>onChange(e.target.value):undefined}>
-    {empty!==undefined&&<option value="">{empty}</option>}
-    {options.map(o=>typeof o==="string"?<option key={o}>{o}</option>:<option key={o.id} value={o.id}>{o.name}</option>)}
-  </select>;
+  return <Picker name={name} defaultValue={value} options={options} empty={empty} required={required} disabled={disabled} onChange={onChange}/>;
 }
 export function Footer({label,disabled=false,extra}:{label:string;disabled?:boolean;extra?:ReactNode}) {
   const {close}=useConsole();
-  return <div className="form-footer">{extra}<button type="button" className="nk-btn secondary" onClick={close}>Cancel</button><button className="nk-btn primary" type="submit" disabled={disabled}>{label}</button></div>;
+  return <div className="form-footer">{extra}<Button type="button" className="ds-button secondary" onClick={close}>Cancel</Button><Button className="ds-button primary" type="submit" disabled={disabled}>{label}</Button></div>;
 }
 export function Form({submit,children}:{submit:(form:FormData)=>void|Promise<void>;children:ReactNode}) {
   const [error,setError]=useState("");
   const [busy,setBusy]=useState(false);
   const [duplicate,setDuplicate]=useState(false);
-  return <form className="ds-form" onSubmit={async e=>{
+  const { pendingProps } = usePending<HTMLFormElement>({ isPending: busy });
+  return <form {...pendingProps} className="ds-form" onSubmit={async e=>{
     e.preventDefault();const f=new FormData(e.currentTarget);setError("");setBusy(true);
     try {await submit(f);}
     catch (err) {setError(err instanceof Error?err.message:"Could not save your changes.");setDuplicate(err instanceof DuplicateError);}
@@ -82,13 +93,13 @@ function ShortAccountForm({modal,account}:{modal:Modal;account:Account}) {
     <Footer label="Save assignment"/>
   </Form>;
 }
-function PhoneFields({phones=[]}:{phones?:Phone[]}) {
+function PhoneFields({phones=[],country}:{phones?:Phone[];country?:string}) {
   const [count,setCount]=useState(Math.max(1,phones.length));
   return <div className="form-wide field-stack">
-    {Array.from({length:count},(_,i)=><div key={i} className="phone-fields"><Row label={"Phone "+(i+1)}><Input name={"phone"+i} value={phones[i]?.e164} placeholder="International or local number"/></Row>
+    {Array.from({length:count},(_,i)=><div key={i} className="phone-fields"><Row label={"Phone "+(i+1)}><PhoneField name={"phone"+i} value={phones[i]?.e164} country={country} placeholder="International or local number"/></Row>
       <Row label="Label"><Select name={"phoneLabel"+i} value={phones[i]?.label??(i===0?"Main":"Other")} options={["Main","Mobile","Landline","Other"]}/></Row>
       <label className="ds-inline"><input name={"phoneWa"+i} type="checkbox" defaultChecked={phones[i]?.whatsapp??false}/> WhatsApp</label></div>)}
-    <button type="button" className="nk-btn secondary small" onClick={()=>setCount(n=>n+1)}><Plus size={14}/> Add phone</button>
+    <Button type="button" className="ds-button secondary small" onClick={()=>setCount(n=>n+1)}><Plus size={14}/> Add phone</Button>
   </div>;
 }
 function phonesFrom(f:FormData):Phone[]{
@@ -98,6 +109,7 @@ export function AccountForm({modal}:{modal:Modal}) {
   const {data,repo,go,close,toast}=useConsole();
   const account=data.accounts.find(a=>a.id===modal.id);
   const [recordActivity,setRecordActivity]=useState(false);
+  const [phoneCountry, setPhoneCountry] = useState(account?.countryId ?? data.user.countryId ?? "IN");
   if(modal.id&&!account)return <p>This account is outside your current scope.</p>;
   if(account&&modal.action)return <ShortAccountForm modal={modal} account={account}/>;
   const full=!account||canStage(data.user);
@@ -129,23 +141,23 @@ export function AccountForm({modal}:{modal:Modal}) {
     <div className="form-grid">
       {full&&<><Row label="Account name"><Input name="name" value={account?.name} required/></Row>
         <Row label="Venue type"><Select name="venueType" options={venueTypes} value={account?.venueType??"Unisex salon"}/></Row>
-        <Row label="Country"><Select name="country" options={data.countries.filter(c=>data.user.role==="SUPER_ADMIN"?c.live:c.id===data.user.countryId)} value={account?.countryId??data.user.countryId??"IN"} disabled={!!account}/></Row>
+        <Row label="Country"><Select name="country" options={data.countries.filter(c=>data.user.role==="SUPER_ADMIN"?c.live:c.id===data.user.countryId)} value={phoneCountry} onChange={setPhoneCountry} disabled={!!account}/></Row>
         <Row label="Source"><Select name="source" options={sources} value={account?.source??"Field discovery"}/></Row>
         <Row label="City"><Input name="city" value={account?.city} required/></Row><Row label="State or region"><Input name="state" value={account?.state} required/></Row>
-        <Row label="Pincode"><Input name="pincode" value={account?.pincode} required/></Row><Row label="Priority"><Select name="priority" options={priorities} value={account?.priority??"Medium"}/></Row>
+        <Row label="Pincode"><PincodeInput value={account?.pincode}/></Row><Row label="Priority"><Select name="priority" options={priorities} value={account?.priority??"Medium"}/></Row>
         <Row label="Qualification"><Select name="qualification" options={qualifications} value={account?.qualification??"Unqualified"}/></Row>
         <Row label="Disqualification reason"><Select name="reason" options={reasons} value={account?.disqualReason} empty="None"/></Row>
         <Row label="Disqualification notes" wide><Input name="disqualNote" value={account?.disqualNote}/></Row></>}
       <Row label="Address" wide><Input name="address" value={account?.addressLine1} required/></Row><Row label="Address line 2" wide><Input name="address2" value={account?.addressLine2}/></Row>
-      <PhoneFields phones={account?.phones}/>
-      <Row label="WhatsApp override"><Input name="whatsapp" value={account?.whatsapp}/></Row><Row label="Email"><Input type="email" name="email" value={account?.email}/></Row>
+      <PhoneFields phones={account?.phones} country={phoneCountry}/>
+      <Row label="WhatsApp override"><PhoneField name="whatsapp" value={account?.whatsapp} country={phoneCountry}/></Row><Row label="Email"><Input type="email" name="email" value={account?.email}/></Row>
       <Row label="Website"><Input name="website" value={account?.website}/></Row><Row label="Instagram"><Input name="instagram" value={account?.instagram} placeholder="@handle or URL"/></Row>
       <Row label="Facebook"><Input name="facebook" value={account?.facebook}/></Row><Row label="Google Business"><Input name="google" value={account?.googleBusiness}/></Row>
       <Row label="Other social label"><Input name="socialLabel" value={account?.otherSocial?.[0]?.label}/></Row><Row label="Other social URL"><Input name="socialLink" value={account?.otherSocial?.[0]?.url}/></Row>
       {full&&<>
-        <Row label="Latitude"><input className="nk-input" name="lat" type="number" max="90" min="-90" step="any" defaultValue={account?.geo?.lat}/></Row><Row label="Longitude"><input className="nk-input" name="lng" type="number" max="180" min="-180" step="any" defaultValue={account?.geo?.lng}/></Row>
+        <Row label="Latitude"><input className="ds-input" name="lat" type="number" max="90" min="-90" step="any" defaultValue={account?.geo?.lat}/></Row><Row label="Longitude"><input className="ds-input" name="lng" type="number" max="180" min="-180" step="any" defaultValue={account?.geo?.lng}/></Row>
         <Row label="Seat size"><Select name="seats" options={seatSizes} value={account?.seatSize} empty="Unknown"/></Row><Row label="Current software"><Input name="software" value={account?.currentSoftware}/></Row>
-        <Row label="Tier"><Select name="tier" options={["T1","T2","T3"]} value={account?.tier} empty="None"/></Row><Row label="Labels"><Input name="labels" value={account?.labels.join(", ")} placeholder="Separate labels with commas"/></Row>
+        <Row label="Tier"><Select name="tier" options={["T1","T2","T3"]} value={account?.tier} empty="None"/></Row><Row label="Labels"><LabelField initial={account?.labels}/></Row>
         <Row label="Partner account ID"><Input name="partner" value={account?.partnerAccountId}/></Row><Row label="Subscription"><Select name="subscription" options={subscriptions} value={account?.subscription??"None"}/></Row>
         {account&&<label className="ds-inline form-wide"><input type="checkbox" name="demoActivity" checked={recordActivity} onChange={e=>setRecordActivity(e.target.checked)}/> Record a Partner activity for this demo</label>}
         {recordActivity&&<Row label="Partner activity"><Select name="activity" options={[{id:"appointment",name:"First appointment"},{id:"sale",name:"First sale"}]} value="appointment"/></Row>}
@@ -163,6 +175,8 @@ export function ContactForm({modal}:{modal:Modal}) {
   const contact=data.contacts.find(x=>x.id===modal.id);
   const association=data.links.find(x=>x.contactId===contact?.id&&x.accountId===modal.accountId)??data.links.find(x=>x.contactId===contact?.id);
   const [dnd,setDnd]=useState(contact?.dnd??false);
+  const [contactAccount,setContactAccount]=useState(association?.accountId ?? modal.accountId ?? "");
+  const phoneCountry = data.accounts.find(account => account.id === contactAccount)?.countryId ?? data.user.countryId;
   if(modal.kind==="link")return <Form submit={f=>{repo.linkContact(read(f,"contact"),modal.accountId!,choice(f,"role",contactRoles));toast("Contact linked.");close();}}>
     <Row label="Contact"><Select name="contact" options={data.contacts.filter(c=>!data.links.some(l=>l.contactId===c.id&&l.accountId===modal.accountId))} required empty="Choose contact"/></Row>
     <Row label="Role"><Select name="role" options={contactRoles} value="Other"/></Row><Footer label="Link contact"/>
@@ -180,10 +194,10 @@ export function ContactForm({modal}:{modal:Modal}) {
   }}>
     <div className="form-grid">
       <Row label="Name"><Input name="name" value={contact?.name} required/></Row>
-      <Row label="Account"><Select name="account" options={data.accounts} empty="Choose an account" value={association?.accountId??modal.accountId} required disabled={!!(association?.accountId??modal.accountId)}/></Row>
+      <Row label="Account"><Select name="account" options={data.accounts} empty="Choose an account" value={contactAccount} onChange={setContactAccount} required disabled={!!(association?.accountId??modal.accountId)}/></Row>
       <Row label="Role"><Select name="role" options={contactRoles} value={association?.role??"Owner"}/></Row>
       <Row label="Preferred channel"><Select name="channel" options={["Call","WhatsApp","Email"]} empty="None" value={contact?.preferredChannel}/></Row>
-      <PhoneFields phones={contact?.phones}/>
+      <PhoneFields phones={contact?.phones} country={phoneCountry}/>
       <Row label="Email"><Input name="email" type="email" value={contact?.email}/></Row><Row label="Instagram"><Input name="instagram" value={contact?.instagram}/></Row>
       <Row label="Language"><Input name="language" value={contact?.language}/></Row>
       <label className="ds-inline"><input name="primary" type="checkbox" defaultChecked={association?.isPrimary}/> Primary contact</label>
@@ -191,7 +205,7 @@ export function ContactForm({modal}:{modal:Modal}) {
       <label className="ds-inline"><input name="dnd" type="checkbox" checked={dnd} onChange={e=>setDnd(e.target.checked)}/> Do Not Disturb</label>
       {dnd&&<Row label="Do Not Disturb reason" wide><Input name="dndReason" value={contact?.dndReason} required/></Row>}
     </div>
-    <Footer label={contact?"Save contact":"Create contact"} extra={contact&&canDelete(data.user)&&<button className="nk-btn ghost" type="button" onClick={()=>open({kind:"bulk",ids:[contact.id],action:"delete-contact"})}>Delete</button>}/>
+    <Footer label={contact?"Save contact":"Create contact"} extra={contact&&canDelete(data.user)&&<Button className="ds-button ghost" type="button" onClick={()=>open({kind:"bulk",ids:[contact.id],action:"delete-contact"})}>Delete</Button>}/>
   </Form>;
 }
 
@@ -257,7 +271,7 @@ function OtherForm({modal}:{modal:Modal}) {
     {action?.startsWith("assign")&&<Row label="Assignee"><Select name="assignee" options={data.users.filter(u=>action!=="assign-account"||u.role==="FIELD_EXECUTIVE")} required empty="Choose assignee"/></Row>}
     {action==="add-tasks"&&<Row label="Task title"><Input name="title" required/></Row>}
     {action==="shift"&&<Row label="Shift due dates by days"><Input name="days" type="number" value={1} min={-365} max={365} required/></Row>}
-    {action==="reschedule"&&<><Row label="New due date and time"><Input name="due" type="datetime-local" value={localInput(Date.now()+dayMs,data.timezone)} required/></Row><button type="button" className="nk-btn ghost small" onClick={()=>open({...modal,action:"shift"})}>Shift by days instead</button></>}
+    {action==="reschedule"&&<><Row label="New due date and time"><Input name="due" type="datetime-local" value={localInput(Date.now()+dayMs,data.timezone)} required/></Row><Button type="button" className="ds-button ghost small" onClick={()=>open({...modal,action:"shift"})}>Shift by days instead</Button></>}
     {action?.startsWith("delete-")&&<p>The selected records will be removed from the workspace.</p>}
     <Footer label={action?.startsWith("delete-")?"Delete records":"Apply changes"}/>
   </Form>;
@@ -265,8 +279,7 @@ function OtherForm({modal}:{modal:Modal}) {
 const modalNames:Record<Modal["kind"],string>={account:"Account",task:"Task",contact:"Contact",note:"Note",visit:"Visit",view:"Save view",settings:"Settings",shortcuts:"Keyboard shortcuts",bulk:"Update selected records",finance:"Onboarding terms",link:"Link contact",merge:"Merge contacts"};
 export function ModalDialog({modal}:{modal:Modal}) {
   const {close}=useConsole();
-  const ref=useRef<HTMLDialogElement>(null);
-  useEffect(()=>{const dialog=ref.current;dialog?.showModal();return()=>dialog?.close();},[]);
+  const [overlay,setOverlay] = useState<HTMLDivElement | null>(null);
   let title=modalNames[modal.kind];
   if(modal.action==="stage"&&modal.kind==="account")title="Move account";
   else if(modal.action==="assign")title="Assign account";
@@ -275,10 +288,13 @@ export function ModalDialog({modal}:{modal:Modal}) {
   else if(modal.action==="complete")title="Complete visit";
   else if(modal.action==="miss")title="Mark visit missed";
   else if(["account","contact","task","note","visit"].includes(modal.kind))title=modal.id?title:(modal.kind==="visit"?"Schedule visit":"New "+title.toLowerCase());
-  return <dialog className={"ds-dialog "+(modal.kind==="note"||modal.kind==="account"&&!modal.action?"large":"")} ref={ref} onCancel={e=>{e.preventDefault();close();}} aria-labelledby="dialog-title">
-    <header><h2 id="dialog-title">{title}</h2><button className="nk-btn ghost small icon-btn" type="button" onClick={close} aria-label="Close dialog"><X size={18}/></button></header>
-    <div className="dialog-content">
+  return <ResponsiveDialog open onOpenChange={next => { if (!next) close(); }}>
+   <ResponsiveDialogContent className={"ds-dialog "+(modal.kind==="note"||modal.kind==="account"&&!modal.action?"large":"")} showCloseButton={false}>
+    <header className="dialog-heading"><ResponsiveDialogTitle>{title}</ResponsiveDialogTitle><Button className="ds-button ghost small icon-btn" type="button" onClick={close} aria-label="Close dialog"><X size={18}/></Button></header>
+    <div className="dialog-content"><FormOverlay.Provider value={overlay}>
       {modal.kind==="account"?<AccountForm modal={modal}/>:modal.kind==="note"?<NoteForm modal={modal}/>:modal.kind==="task"?<TaskForm modal={modal}/>:modal.kind==="visit"?<VisitForm modal={modal}/>:["contact","link","merge"].includes(modal.kind)?<ContactForm modal={modal}/>:<OtherForm modal={modal}/>}
-    </div>
-  </dialog>;
+    </FormOverlay.Provider></div>
+    <div ref={setOverlay} className="form-overlay-layer"/>
+   </ResponsiveDialogContent>
+  </ResponsiveDialog>;
 }

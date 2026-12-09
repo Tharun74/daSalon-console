@@ -27,4 +27,4 @@ The workspace uses fictional data. External contact links are explicit click act
     npm run typecheck
     npm run build
 
-The data model, seed, and scoped repository are in src/data. The UI uses the pack’s tokens and vendored MIT-licensed NotionKit stylesheet. See ASSUMPTIONS.md for prototype decisions and integration boundaries.
+The data model, seed, and scoped repository are in src/data. The UI uses da Salon tokens, Dice UI for interactive primitives, and Tablecn’s TanStack Table renderer for Accounts and Contacts. The copied registry components and their licenses live in src/vendor. See ASSUMPTIONS.md for prototype decisions and integration boundaries.

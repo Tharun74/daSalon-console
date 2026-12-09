@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import "../../vendor/notionkit/notionkit.css";
 import "../../tokens/tokens.css";
+import "../styles/libraries.css";
 import "../styles/console.css";
 
 export const metadata: Metadata = {
@@ -9,5 +9,5 @@ export const metadata: Metadata = {
 };
 
 export default function Layout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <html lang="en" suppressHydrationWarning><body className="nk-body">{children}</body></html>;
+  return <html lang="en" suppressHydrationWarning><body>{children}</body></html>;
 }

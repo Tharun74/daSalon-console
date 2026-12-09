@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * lint:design: enforces DESIGN.md (AGENT_BRIEF.md §9).
+ * lint:design: enforces theme tokens and keeps the retired UI out of application code.
  * Usage: node tools/lint-design.mjs [srcDir=src]
  * Add to package.json:  "lint:design": "node tools/lint-design.mjs src"
  * Exits 1 on any violation. Skips tokens/, vendor/, tests and seed data.
@@ -12,19 +12,20 @@ const root = process.argv[2] || 'src';
 const exts = new Set(['.ts', '.tsx', '.js', '.jsx', '.css', '.scss', '.html', '.mdx']);
 const skip = /(^|\/)(node_modules|tokens|vendor|__tests__|tests?|seed|fixtures|\.next|dist)(\/|$)|\.(test|spec)\.[tj]sx?$/;
 
-const allowedRadius = /^(0|none|inherit|var\(--(nk-radius|ds-radius-[a-z]+)\))$/;
+const allowedRadius = /^(0|none|inherit|var\(--ds-radius(?:-[a-z]+)?\))$/;
 const rules = [
+  { id: "retired-ui", re: /notionkit|\bnk-[a-z]/gi, msg: "Use the current shared UI components and tokens" },
   { id: 'no-colour-literal', re: /#[0-9a-fA-F]{3,8}\b(?![\w-])|\b(rgba?|hsla?|oklch|lab)\(/g,
-    msg: 'Colour literal: use var(--nk-*) / var(--ds-*) tokens' },
+    msg: 'Colour literal: use var(--ds-*) tokens' },
   { id: 'shadow-token', re: /box-shadow\s*:\s*([^;}{]+)/g,
-    test: (m) => !/^\s*(none|var\(--nk-shadow-[a-z]+\))\s*$/.test(m[1]),
-    msg: 'box-shadow must be none or var(--nk-shadow-*)' },
+    test: (m) => !/^\s*(none|var\(--ds-shadow-[a-z]+\))\s*$/.test(m[1]),
+    msg: 'box-shadow must be none or var(--ds-shadow-*)' },
   { id: 'font-token', re: /font-family\s*:\s*([^;}{]+)/g,
-    test: (m) => !/^\s*(inherit|var\(--(nk-font|nk-font-mono|ds-font|ds-font-mono)\))\s*$/.test(m[1]),
-    msg: 'font-family must be var(--nk-font) or var(--nk-font-mono)' },
+    test: (m) => !/^\s*(inherit|var\(--(ds-font|ds-font-mono)\))\s*$/.test(m[1]),
+    msg: 'font-family must be var(--ds-font) or var(--ds-font-mono)' },
   { id: 'radius-token', re: /border-radius\s*:\s*([^;}{]+)/g,
     test: (m) => !m[1].trim().split(/\s+/).every((v) => allowedRadius.test(v)),
-    msg: 'border-radius must use --nk-radius or --ds-radius-* tokens' },
+    msg: 'border-radius must use --ds-radius tokens tokens' },
   { id: 'tw-arbitrary', re: /\b(?:bg|text|border|shadow|rounded|font|fill|stroke|ring|from|to|via)-\[[^\]]+\]/g,
     msg: 'Tailwind arbitrary value: use preset tokens' },
   { id: 'styled-kit', re: /from\s+['"](@mui\/|@chakra-ui\/|antd|@mantine\/|bootstrap|react-bootstrap|@shadcn\/ui|@nextui-org\/|daisyui)/g,

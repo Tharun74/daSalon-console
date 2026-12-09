@@ -1,5 +1,10 @@
 "use client";
 
+import { ActionMenu, ActionMenuItem, Button } from "./ui";
+import { Stepper, StepperIndicator, StepperItem, StepperList, StepperTrigger } from "@/vendor/dice-ui/ui/stepper";
+import { Timeline as RegistryTimeline, TimelineConnector, TimelineContent, TimelineDot, TimelineItem } from "@/vendor/dice-ui/ui/timeline";
+import { BadgeOverflow } from "@/vendor/dice-ui/ui/badge-overflow";
+
 import { useState } from "react";
 import { ArrowLeft, ArrowRight, CalendarClock, Check, ChevronDown, FileText, History, LayoutPanelLeft, MapPin, MoreHorizontal, Plus, Star, UserRound } from "lucide-react";
 import { pipeline, priorities, qualifications, stages, type ActivityEvent, type Stage } from "@/data/model";
@@ -18,10 +23,18 @@ function StagePath({account}:{account:AccountSummary}) {
   const {data,open}=useConsole();
   const stage=account.stage;
   const active=pipeline.findIndex(p=>p===stage);
-  if(active===-1)return <div className="stage-off"><Tag>{stage}</Tag>{canStage(data.user)&&<button className="nk-btn secondary small" onClick={()=>open({kind:"account",id:account.id,action:"stage",type:"Contacted"})}>Reopen</button>}</div>;
-  return <ol className="ds-stage-path" aria-label="Account stage">{pipeline.map((p,i)=><li key={p} className={i===active?"current":i<active?"past":""} aria-current={i===active?"step":undefined}>
-    <button title={"Move to "+p} disabled={!canStage(data.user)||p===stage} onClick={()=>open({kind:"account",id:account.id,action:"stage",type:p})}><span>{i<active?<Check size={12}/>:i+1}</span>{p}</button>
-  </li>)}</ol>;
+  if(active===-1)return <div className="stage-off"><Tag>{stage}</Tag>{canStage(data.user)&&<Button className="ds-button secondary small" onClick={()=>open({kind:"account",id:account.id,action:"stage",type:"Contacted"})}>Reopen</Button>}</div>;
+  return <Stepper value={stage} activationMode="manual" onValueChange={value => {
+    if (canStage(data.user) && value !== stage) open({kind:"account",id:account.id,action:"stage",type:value});
+  }}>
+    <StepperList className="ds-stage-path" aria-label="Account stage">
+      {pipeline.map((step,index) => <StepperItem key={step} value={step} className={index===active?"current":index<active?"past":""}>
+        <StepperTrigger title={"Move to " + step} aria-current={index===active?"step":undefined} disabled={!canStage(data.user)}>
+          <StepperIndicator render={<span/>}>{index<active ? <Check size={12}/> : index+1}</StepperIndicator>{step}
+        </StepperTrigger>
+      </StepperItem>)}
+    </StepperList>
+  </Stepper>;
 }
 function Properties({account}:{account:AccountSummary}) {
   const {repo,data,open,peek,run}=useConsole();
@@ -38,7 +51,7 @@ function Properties({account}:{account:AccountSummary}) {
       {showValue("Owner",canAssign(data.user)?<button className="text-button" onClick={()=>open({kind:"account",id:account.id,action:"assign"})}><Person id={account.feId}/></button>:<Person id={account.feId}/>)}
       {showValue("Next step",account.nextTask?<button className="text-button truncate" onClick={()=>peek("task",account.nextTask!.id)}>{account.nextTask.title}</button>:null)}
     </dl>
-    <button className="nk-btn ghost small details-button" aria-expanded={expanded} onClick={()=>setExpanded(x=>!x)}><ChevronDown size={14}/>{expanded?"Hide details":"Show more properties"}</button>
+    <Button className="ds-button ghost small details-button" aria-expanded={expanded} onClick={()=>setExpanded(x=>!x)}><ChevronDown size={14}/>{expanded?"Hide details":"Show more properties"}</Button>
     {expanded&&<dl className="expanded-properties">
       {showValue("Venue type",account.venueType)}{showValue("Account ID",account.displayCode)}{showValue("Source",account.source)}
       {showValue("Tier",account.tier)}{showValue("Seat size",account.seatSize)}{showValue("Current software",account.currentSoftware)}
@@ -54,12 +67,12 @@ function Properties({account}:{account:AccountSummary}) {
       {account.otherSocial?.map(e=>showValue(e.label,<External value={e.url}/>))}
       {showValue("Opening hours",account.openingHours?.map(h=><span key={h.day}>{["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][h.day]} {h.open}–{h.close}<br/></span>))}
       {showValue("Coordinates",account.geo?account.geo.lat+", "+account.geo.lng:null)}
-      {showValue("Labels",account.labels.map(l=><Tag key={l}>{l}</Tag>))}
+      {showValue("Labels",account.labels.length ? <BadgeOverflow className="record-labels" items={account.labels} title={account.labels.join(", ")} renderBadge={label => <Tag>{label}</Tag>}/> : null)}
       {showValue("Subscription",<Tag>{account.subscription}</Tag>)}{showValue("Health",account.healthScore!==undefined?account.healthScore+" / 10":null)}
       {showValue("Trial ends",formatDate(account.trialEndsAt,data.timezone))}
       {showValue("Partner",account.partnerAccountId?<a className="ds-link" href="https://partner.dasalon.com/" target="_blank" rel="noreferrer">{account.partnerAccountId}</a>:null)}
       {(["BA","TC","RM","FE"] as const).map((name,i)=>showValue(name,<Person id={account[(["baId","tcId","rmId","feId"] as const)[i]]}/>))}
-      <div className="ds-inline"><button className="nk-btn secondary small" onClick={()=>open({kind:"account",id:account.id})}>Edit properties</button></div>
+      <div className="ds-inline"><Button className="ds-button secondary small" onClick={()=>open({kind:"account",id:account.id})}>Edit properties</Button></div>
     </dl>}
   </div>;
 }
@@ -74,7 +87,7 @@ function TimelineRow({event}:{event:ActivityEvent}) {
   if(!hasDetail)return <div className="timeline-line">{label}</div>;
   return <details className="timeline-event"><summary className="timeline-line">{label}<ChevronDown size={14}/></summary><div className="event-details">
     {note&&<NoteContent note={note}/>}
-    {visit&&<><span>{visit.purpose} · {visit.status} · {formatDate(visit.scheduledAt,data.timezone,true)}</span> <button className="nk-btn secondary small" onClick={()=>open({kind:"visit",id:visit.id})}>Open visit</button></>}
+    {visit&&<><span>{visit.purpose} · {visit.status} · {formatDate(visit.scheduledAt,data.timezone,true)}</span> <Button className="ds-button secondary small" onClick={()=>open({kind:"visit",id:visit.id})}>Open visit</Button></>}
     {event.changes?.filter(c=>!["body","revisions","bodyText"].includes(c.field)).map(c=><div key={c.field} className="meta">{c.field} · {c.from==null?"—":typeof c.from==="object"?JSON.stringify(c.from):String(c.from)} → {c.to==null?"—":typeof c.to==="object"?JSON.stringify(c.to):String(c.to)}</div>)}
   </div></details>;
 }
@@ -94,12 +107,13 @@ export function Timeline({accountId}:{accountId:string}) {
   return <div className="timeline-panel">
     <div className="section-tools"><div className="db-modes">{["All",...Object.keys(filterTypes)].map(f=><button className={"view-tab "+(f===filter?"active":"")} aria-pressed={f===filter} key={f} onClick={()=>query({activity:f})}>{f}</button>)}</div></div>
     {["All","Visits","Tasks"].includes(filter)&&Boolean(upcomingVisits.length||upcomingTasks.length)&&<section className="stack-section"><h3>Upcoming</h3>{filter!=="Tasks"&&upcomingVisits.map(v=><VisitLine key={v.id} visit={v}/>)}{filter!=="Visits"&&upcomingTasks.map(t=><TaskLine key={t.id} task={t} accountScoped/>)}</section>}
-    {filtered.length===0?<Empty title="No matching activity"/>:[...grouped].map(([title,list])=><section className="stack-section" key={title}><h3>{title}</h3>{list.map(event=><TimelineRow key={event.id} event={event}/>)}</section>)}
+    {filtered.length===0?<Empty title="No matching activity"/>:[...grouped].map(([title,list])=><section className="stack-section" key={title}><h3>{title}</h3><RegistryTimeline className="record-timeline">{list.map(event => <TimelineItem key={event.id}>
+      <TimelineDot/><TimelineConnector/><TimelineContent><TimelineRow event={event}/></TimelineContent>
+    </TimelineItem>)}</RegistryTimeline></section>)}
   </div>;
 }
 export function AccountRecord({account,tab="overview",compact=false,split=false,toggleSplit}:{account:AccountSummary;tab?:string;compact?:boolean;split?:boolean;toggleSplit?:()=>void}) {
   const {repo,data,go,open,peek,query,href,run}=useConsole();
-  const [menu,setMenu]=useState(false);
   const [peekTab,setPeekTab]=useState("overview");
   const active=compact?peekTab:tab;
   const tasks=data.tasks.filter(t=>t.accountId===account.id).sort(taskOrder);
@@ -119,7 +133,7 @@ export function AccountRecord({account,tab="overview",compact=false,split=false,
     else go(accountsRoute(account.id,name));
   };
   const related=<>
-    <section className="rail-section"><div className="rail-header"><h3>Contacts</h3><button className="nk-btn ghost small icon-btn" aria-label="Add contact" onClick={()=>open({kind:"contact",accountId:account.id})}><Plus size={14}/></button></div>
+    <section className="rail-section"><div className="rail-header"><h3>Contacts</h3><Button className="ds-button ghost small icon-btn" aria-label="Add contact" onClick={()=>open({kind:"contact",accountId:account.id})}><Plus size={14}/></Button></div>
     {links.length?links.slice(0,3).map(l=>{const c=data.contacts.find(c=>c.id===l.contactId);if(!c)return null;return <div className="rail-contact" key={c.id}><button className="text-button" onClick={()=>peek("contact",c.id)}><strong>{c.name}</strong><small>{l.role}{l.isDecisionMaker?" · Decision maker":""}</small></button><ContactButtons contact={c} compact/></div>;}):<p className="muted">No contacts yet.</p>}</section>
     <section className="rail-section"><div className="rail-header"><h3>Open tasks</h3><span className="meta">{openTasks.length}</span></div>{openTasks.length?openTasks.slice(0,4).map(t=><TaskLine key={t.id} task={t} accountScoped compact/>):<p className="muted">No open tasks.</p>}</section>
     <section className="rail-section"><div className="rail-header"><h3>Recent touches</h3></div>{events.slice(0,3).map(event=><TimelineRow event={event} key={event.id}/>)}</section>
@@ -132,17 +146,23 @@ export function AccountRecord({account,tab="overview",compact=false,split=false,
         <div className="ds-inline record-eyebrow"><span>{account.displayCode}</span><span>·</span><span>{account.city}</span>{data.user.role==="COUNTRY_SUPPORT"&&<Tag>Limited editing</Tag>}</div>
         <div className="record-title-line"><div className="heading-line"><VenueMark account={account}/><h1>{account.name}</h1></div>
           <div className="ds-inline">
-            <button className={"nk-btn ghost small icon-btn "+(data.preferences.favorites.includes(account.id)?"favorited":"")} aria-label="Toggle favorite" aria-pressed={data.preferences.favorites.includes(account.id)} onClick={()=>run(()=>repo.favorite(account.id))}><Star size={17}/></button>
-            {toggleSplit&&<button className="nk-btn ghost small icon-btn" aria-label="Toggle split view" onClick={toggleSplit}><LayoutPanelLeft size={17}/></button>}
-            <div className="db-tool"><button className="nk-btn ghost small icon-btn" aria-label="Account actions" aria-expanded={menu} onClick={()=>setMenu(x=>!x)}><MoreHorizontal size={19}/></button>
-              {menu&&<div className="ds-pop"><button className="nk-btn ghost small" onClick={()=>{setMenu(false);open({kind:"account",id:account.id});}}>Edit account</button>{canAssign(data.user)&&<button className="nk-btn ghost small" onClick={()=>open({kind:"account",id:account.id,action:"assign"})}>Change assignment</button>}{isAdmin(data.user)&&<><button className="nk-btn ghost small" onClick={()=>open({kind:"finance",id:account.id,action:"waive"})}>Exempt onboarding fee</button><button className="nk-btn ghost small" onClick={()=>open({kind:"finance",id:account.id,action:"extend"})}>Extend trial</button><button className="nk-btn ghost small" onClick={()=>open({kind:"bulk",ids:[account.id],action:"delete-account"})}>Delete account</button></>}</div>}
-            </div>
+            <Button className={"ds-button ghost small icon-btn "+(data.preferences.favorites.includes(account.id)?"favorited":"")} aria-label="Toggle favorite" aria-pressed={data.preferences.favorites.includes(account.id)} onClick={()=>run(()=>repo.favorite(account.id))}><Star size={17}/></Button>
+            {toggleSplit&&<Button className="ds-button ghost small icon-btn" aria-label="Toggle split view" onClick={toggleSplit}><LayoutPanelLeft size={17}/></Button>}
+            <ActionMenu trigger={<Button type="button" className="ds-button ghost small icon-btn" aria-label="Account actions"><MoreHorizontal size={19}/></Button>}>
+              <ActionMenuItem onClick={() => open({kind:"account",id:account.id})}>Edit account</ActionMenuItem>
+              {canAssign(data.user) && <ActionMenuItem onClick={() => open({kind:"account",id:account.id,action:"assign"})}>Change assignment</ActionMenuItem>}
+              {isAdmin(data.user) && <>
+                <ActionMenuItem onClick={() => open({kind:"finance",id:account.id,action:"waive"})}>Exempt onboarding fee</ActionMenuItem>
+                <ActionMenuItem onClick={() => open({kind:"finance",id:account.id,action:"extend"})}>Extend trial</ActionMenuItem>
+                <ActionMenuItem onClick={() => open({kind:"bulk",ids:[account.id],action:"delete-account"})}>Delete account</ActionMenuItem>
+              </>}
+            </ActionMenu>
           </div>
         </div>
-        <div className="record-actions"><button className="nk-btn secondary small" onClick={()=>open({kind:"note",accountId:account.id})}><FileText size={14}/> New note</button><button className="nk-btn secondary small" onClick={()=>open({kind:"task",accountId:account.id})}><Plus size={14}/> New task</button>
-          {data.user.role!=="COUNTRY_SUPPORT"&&<button className="nk-btn primary small" onClick={()=>open({kind:"visit",accountId:account.id,action:"log"})}><MapPin size={14}/> Log visit</button>}
+        <div className="record-actions"><Button className="ds-button secondary small" onClick={()=>open({kind:"note",accountId:account.id})}><FileText size={14}/> New note</Button><Button className="ds-button secondary small" onClick={()=>open({kind:"task",accountId:account.id})}><Plus size={14}/> New task</Button>
+          {data.user.role!=="COUNTRY_SUPPORT"&&<Button className="ds-button primary small" onClick={()=>open({kind:"visit",accountId:account.id,action:"log"})}><MapPin size={14}/> Log visit</Button>}
           <ContactButtons contact={target} phone={target?undefined:account.phones[0]} whatsapp={target?undefined:account.whatsapp} email={target?undefined:account.email} compact/>
-          {!account.feId&&account.stage==="Prospect"&&data.user.territoryId&&<button className="nk-btn secondary small" onClick={()=>run(()=>repo.claim(account.id),"Prospect claimed.")}>Claim prospect</button>}
+          {!account.feId&&account.stage==="Prospect"&&data.user.territoryId&&<Button className="ds-button secondary small" onClick={()=>run(()=>repo.claim(account.id),"Prospect claimed.")}>Claim prospect</Button>}
         </div>
       </header>
       <StagePath account={account}/><Properties account={account}/>
@@ -155,16 +175,16 @@ export function AccountRecord({account,tab="overview",compact=false,split=false,
           active==="visits"?<VisitList accountId={account.id}/>:
           <>
             {!railOn&&target&&<div className="overview-contact"><PersonLabel name={target.name} role={contact?.role}/><ContactButtons contact={target} compact/></div>}
-            <section className="stack-section"><div className="section-heading"><h3>Next steps</h3><button className="nk-btn ghost small" onClick={()=>switchTab("tasks")}>View tasks <ArrowRight size={13}/></button></div>{openTasks.slice(0,4).map(t=><TaskLine key={t.id} task={t} accountScoped highlight={href.searchParams.get("focusTask")===t.id}/>)}{!openTasks.length&&<p className="muted">No open tasks.</p>}<button className="nk-btn ghost small" onClick={()=>open({kind:"task",accountId:account.id})}><Plus size={14}/> New task</button></section>
+            <section className="stack-section"><div className="section-heading"><h3>Next steps</h3><Button className="ds-button ghost small" onClick={()=>switchTab("tasks")}>View tasks <ArrowRight size={13}/></Button></div>{openTasks.slice(0,4).map(t=><TaskLine key={t.id} task={t} accountScoped highlight={href.searchParams.get("focusTask")===t.id}/>)}{!openTasks.length&&<p className="muted">No open tasks.</p>}<Button className="ds-button ghost small" onClick={()=>open({kind:"task",accountId:account.id})}><Plus size={14}/> New task</Button></section>
             <section className="stack-section"><h3>Upcoming visit</h3>{nextVisit?<VisitLine visit={nextVisit}/>:<p className="muted">No visit scheduled.</p>}</section>
-            {latest&&<section className="stack-section"><div className="section-heading"><h3>Latest note</h3><button className="nk-btn ghost small" onClick={()=>switchTab("notes")}>All notes <ArrowRight size={13}/></button></div><NoteRow note={latest}/></section>}
-            <section className="stack-section"><div className="section-heading"><h3>Recent activity</h3><button className="nk-btn ghost small" onClick={()=>switchTab("timeline")}>Open timeline <ArrowRight size={13}/></button></div>{events.slice(0,5).map(e=><TimelineRow event={e} key={e.id}/>)}</section>
+            {latest&&<section className="stack-section"><div className="section-heading"><h3>Latest note</h3><Button className="ds-button ghost small" onClick={()=>switchTab("notes")}>All notes <ArrowRight size={13}/></Button></div><NoteRow note={latest}/></section>}
+            <section className="stack-section"><div className="section-heading"><h3>Recent activity</h3><Button className="ds-button ghost small" onClick={()=>switchTab("timeline")}>Open timeline <ArrowRight size={13}/></Button></div>{events.slice(0,5).map(e=><TimelineRow event={e} key={e.id}/>)}</section>
             {notes.some(n=>n.pinned)&&<section className="stack-section"><h3>Pinned notes</h3>{notes.filter(n=>n.pinned).map(n=><NoteRow key={n.id} note={n}/>)}</section>}
             {!compact&&railOn&&<div className="folded-related">{related}</div>}
           </>}
       </div>
     </main>
-    {railOn&&<aside className="related-rail"><div className="related-title"><strong>Related</strong><button className="nk-btn ghost small icon-btn" aria-label="Hide related details" onClick={()=>repo.setPreferences({rail:false})}><ArrowLeft size={15}/></button></div>{related}</aside>}
+    {railOn&&<aside className="related-rail"><div className="related-title"><strong>Related</strong><Button className="ds-button ghost small icon-btn" aria-label="Hide related details" onClick={()=>repo.setPreferences({rail:false})}><ArrowLeft size={15}/></Button></div>{related}</aside>}
   </div>;
 }
 function PersonLabel({name,role}:{name:string;role?:string}) {

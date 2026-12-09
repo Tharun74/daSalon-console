@@ -1,0 +1,38 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "../vendor/dice-ui/vega.css";
+
+@custom-variant dark (&:where([data-theme="dark"] *));
+
+@theme inline {
+  --color-background: var(--ds-bg);
+  --color-foreground: var(--ds-text);
+  --color-card: var(--ds-bg);
+  --color-card-foreground: var(--ds-text);
+  --color-popover: var(--ds-bg);
+  --color-popover-foreground: var(--ds-text);
+  --color-primary: var(--ds-accent);
+  --color-primary-foreground: var(--ds-on-accent);
+  --color-secondary: var(--ds-bg-hover);
+  --color-secondary-foreground: var(--ds-text);
+  --color-muted: var(--ds-bg-callout);
+  --color-muted-foreground: var(--ds-text-secondary);
+  --color-accent: var(--ds-bg-hover);
+  --color-accent-foreground: var(--ds-text);
+  --color-destructive: var(--ds-danger);
+  --color-border: var(--ds-border);
+  --color-input: var(--ds-border-strong);
+  --color-ring: var(--ds-accent);
+  --radius-lg: var(--ds-radius-card);
+  --font-sans: var(--ds-font);
+}
+
+@utility scrollbar-none {
+  scrollbar-width: none;
+  &::-webkit-scrollbar { display: none; }
+}
+
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar { display: none; }
+}

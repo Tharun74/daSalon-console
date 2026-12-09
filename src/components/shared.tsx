@@ -1,7 +1,12 @@
 "use client";
 
+import { Button, TextInput } from "./ui";
+import { Avatar, AvatarFallback } from "@/vendor/dice-ui/ui/avatar";
+import { Badge } from "@/vendor/dice-ui/ui/badge";
+import { Checkbox } from "@/vendor/dice-ui/ui/checkbox";
+
 import { createContext, useContext } from "react";
-import { ArrowUpRight, CalendarClock, Check, ClipboardList, Copy, FileText, Mail, MessageCircle, Phone, Scissors, Search, Sparkles, UserRound, X } from "lucide-react";
+import { ArrowUpRight, CalendarClock, ClipboardList, Copy, FileText, Mail, MessageCircle, Phone, Scissors, Search, Sparkles, UserRound, X } from "lucide-react";
 import { type Account, type Contact, type Phone as PhoneEntry, type Task, type Entity } from "@/data/model";
 import { type ScopedRecords, type WorkspaceRepository, taskEditable } from "@/data/repository";
 import { dateGroup, dayMs, formatDate, isOpen, overdue } from "@/data/time";
@@ -33,13 +38,18 @@ const hues:Record<string,string>={
   "Internal review":"brown",Private:"orange", "Decision maker":"green", DND:"red",
 };
 export function Tag({children,tone}:{children:string;tone?:string}) {
-  return <span className={"nk-tag ds-tag "+(tone??hues[children]??"gray")}>{children}</span>;
+  return <Badge className={"ds-tag "+(tone??hues[children]??"gray")} variant="secondary">{children}</Badge>;
+}
+export function InitialsAvatar({ name, tone = "purple", small = false }: { name: string; tone?: string; small?: boolean }) {
+  return <Avatar className={"ds-avatar " + tone + (small ? " small" : "")} size={small ? "sm" : "default"} aria-hidden="true">
+    <AvatarFallback>{abbrev(name)}</AvatarFallback>
+  </Avatar>;
 }
 export function Person({id,short=false}:{id?:string;short?:boolean}) {
   const {data}=useConsole();
   const user=data.users.find(u=>u.id===id);
   if(!user) return <span className="muted">Unassigned</span>;
-  return <span className="ds-person" title={user.name}><span className={"nk-avatar small "+(["blue","green","purple","orange"][user.name.length%4])}>{abbrev(user.name)}</span>{!short && <span>{user.name}</span>}</span>;
+  return <span className="ds-person" title={user.name}><InitialsAvatar name={user.name} tone={["blue","green","purple","orange"][user.name.length%4]} small/>{!short && <span>{user.name}</span>}</span>;
 }
 export function VenueMark({account}:{account:Pick<Account,"venueType"|"name">}) {
   const Icon=account.venueType==="Spa"||account.venueType==="Aesthetic clinic"?Sparkles:Scissors;
@@ -63,9 +73,9 @@ export function Due({task}:{task:Pick<Task,"dueAt"|"dueHasTime"|"status"|"origin
 }
 export function CopyButton({value,label="Copy"}:{value:string;label?:string}) {
   const {toast}=useConsole();
-  return <button type="button" className="nk-btn ghost small icon-btn" aria-label={label} title={label} onClick={async () => {
+  return <Button type="button" className="ds-button ghost small icon-btn" aria-label={label} title={label} onClick={async () => {
     try { await navigator.clipboard.writeText(value);toast("Copied to clipboard."); } catch { toast("Clipboard is unavailable."); }
-  }}><Copy size={13}/></button>;
+  }}><Copy size={13}/></Button>;
 }
 export function ContactButtons({contact,phone,whatsapp,email,compact=false}:{
   contact?:Contact;phone?:PhoneEntry;whatsapp?:string;email?:string;compact?:boolean;
@@ -76,17 +86,17 @@ export function ContactButtons({contact,phone,whatsapp,email,compact=false}:{
   const dnd=contact?.dnd;
   const reason=contact?.dndReason??"This contact is marked Do Not Disturb.";
   return <span className="contact-actions">
-    {entry&&(dnd?<button className="nk-btn secondary small" aria-label="Call" aria-disabled="true" title={reason}><Phone size={14}/>{!compact&&"Call"}</button>:<a className="nk-btn secondary small" aria-label="Call" href={"tel:"+entry.e164}><Phone size={14}/>{!compact&&"Call"}</a>)}
-    {wa&&(dnd?<button className="nk-btn secondary small" aria-label="WhatsApp" aria-disabled="true" title={reason}><MessageCircle size={14}/>{!compact&&"WhatsApp"}</button>:<a className="nk-btn secondary small" aria-label="WhatsApp" href={"https://wa.me/"+wa.replace(/\D/g,"")} target="_blank" rel="noreferrer"><MessageCircle size={14}/>{!compact&&"WhatsApp"}</a>)}
-    {mail&&<a className="nk-btn secondary small" aria-label="Email" href={"mailto:"+mail}><Mail size={14}/>{!compact&&"Email"}</a>}
+    {entry&&(dnd?<Button className="ds-button secondary small" aria-label="Call" aria-disabled="true" title={reason}><Phone size={14}/>{!compact&&"Call"}</Button>:<a className="ds-button secondary small" aria-label="Call" href={"tel:"+entry.e164}><Phone size={14}/>{!compact&&"Call"}</a>)}
+    {wa&&(dnd?<Button className="ds-button secondary small" aria-label="WhatsApp" aria-disabled="true" title={reason}><MessageCircle size={14}/>{!compact&&"WhatsApp"}</Button>:<a className="ds-button secondary small" aria-label="WhatsApp" href={"https://wa.me/"+wa.replace(/\D/g,"")} target="_blank" rel="noreferrer"><MessageCircle size={14}/>{!compact&&"WhatsApp"}</a>)}
+    {mail&&<a className="ds-button secondary small" aria-label="Email" href={"mailto:"+mail}><Mail size={14}/>{!compact&&"Email"}</a>}
     {dnd&&<span className="meta">{reason}</span>}
   </span>;
 }
 export function Empty({title,detail,action,label="Add a record"}:{title:string;detail?:string;action?:()=>void;label?:string}) {
-  return <div className="ds-empty"><ClipboardList size={24}/><strong>{title}</strong>{detail&&<span>{detail}</span>}{action&&<button type="button" className="nk-btn secondary small" onClick={action}>{label}</button>}</div>;
+  return <div className="ds-empty"><ClipboardList size={24}/><strong>{title}</strong>{detail&&<span>{detail}</span>}{action&&<Button type="button" className="ds-button secondary small" onClick={action}>{label}</Button>}</div>;
 }
 export function SearchBox({value,onChange,placeholder="Search",label=placeholder,className=""}:{value:string;onChange:(value:string)=>void;placeholder?:string;label?:string;className?:string}) {
-  return <label className={"ds-search "+className}><Search size={15}/><input aria-label={label} placeholder={placeholder} value={value} onChange={e=>onChange(e.target.value)}/>{value&&<button type="button" className="nk-btn ghost small icon-btn" aria-label="Clear search" onClick={()=>onChange("")}><X size={13}/></button>}</label>;
+  return <label className={"ds-search "+className}><Search size={15}/><TextInput aria-label={label} placeholder={placeholder} value={value} className="search-input" onChange={e=>onChange(e.target.value)}/>{value&&<Button type="button" className="ds-button ghost small icon-btn" aria-label="Clear search" onClick={()=>onChange("")}><X size={13}/></Button>}</label>;
 }
 export function External({value}:{value:string}) {
   let host=value;
@@ -96,10 +106,9 @@ export function External({value}:{value:string}) {
 export function CheckToggle({task}:{task:Task}) {
   const {repo,data,run}=useConsole();
   const hasPermission=taskEditable(data.user,task,data.users);
-  return <button type="button" disabled={!hasPermission||task.status==="Cancelled"} role="checkbox" aria-checked={task.status==="Done"}
-    aria-label={(task.status==="Done"?"Reopen ":"Complete ")+task.title} className={"check-toggle "+(task.status==="Done"?"done":"")}
-    onClick={()=>run(()=>repo.saveTask({title:task.title,status:task.status==="Done"?"To do":"Done"},task.id),task.status==="Done"?"Task reopened.":"Task complete.")}>
-    {task.status==="Done"&&<Check size={12}/>}</button>;
+  return <Checkbox disabled={!hasPermission || task.status==="Cancelled"} checked={task.status==="Done"}
+    aria-label={(task.status==="Done"?"Reopen ":"Complete ")+task.title} className="check-toggle"
+    onCheckedChange={done => run(() => repo.saveTask({title:task.title,status:done?"Done":"To do"},task.id),done?"Task complete.":"Task reopened.")}/>;
 }
 export const taskOrder=(a:Task,b:Task)=>Number(isOpen(b.status))-Number(isOpen(a.status))||(a.dueAt??"\uffff").localeCompare(b.dueAt??"\uffff");
 export const noteOrder=(a:{pinned:boolean;occurredAt:string},b:{pinned:boolean;occurredAt:string})=>Number(b.pinned)-Number(a.pinned)||b.occurredAt.localeCompare(a.occurredAt);

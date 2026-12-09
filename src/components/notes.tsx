@@ -1,5 +1,8 @@
 "use client";
 
+import { Button, ControlPopover, FilterPicker, TextInput } from "./ui";
+import { Checkbox } from "@/vendor/dice-ui/ui/checkbox";
+
 import { useState } from "react";
 import type { JSONContent } from "@tiptap/core";
 import { ArrowUpRight, ChevronDown, FileText, Pin, Plus } from "lucide-react";
@@ -41,7 +44,7 @@ export function NoteContent({note,controls=false}:{note:Note;controls?:boolean})
       return <li key={j}>
         {task?<><CheckToggle task={task}/><span>{label}</span><Due task={task}/><Person id={task.assigneeId} short/></>:
           <><span aria-hidden="true">{item.attrs?.checked?"✓":"□"}</span><span>{label}</span>
-          {controls&&noteEditable(data.user,note)&&label.trim()&&<button className="nk-btn secondary small" onClick={()=>run(addTask,"Linked task created.")}>Make task</button>}</>}
+          {controls&&noteEditable(data.user,note)&&label.trim()&&<Button className="ds-button secondary small" onClick={()=>run(addTask,"Linked task created.")}>Make task</Button>}</>}
       </li>;
     })}</ul>;
     if(n.type==="heading")return <h3 key={i}>{inline(n.content)}</h3>;
@@ -73,7 +76,7 @@ export function NoteRow({note,search="",global=false}:{note:Note;search?:string;
     <Tag>{note.type}</Tag>{tasks.length>0&&<span className="meta">{tasks.filter(t=>t.status==="Done").length}/{tasks.length} actions</span>}
     <Person id={note.authorId} short/><span className="meta">{formatDate(note.occurredAt,data.timezone)}</span>
   </span><span className="note-preview"><Marked value={note.bodyText.replaceAll("\n"," ")} query={search}/></span></summary>
-    <div className="expanded-note"><NoteContent note={note} controls/><div className="ds-inline"><button className="nk-btn secondary small" onClick={()=>peek("note",note.id)}>Quick view</button><button className="nk-btn ghost small" onClick={()=>go("/notes/"+note.id)}>Open as page <ArrowUpRight size={14}/></button></div></div>
+    <div className="expanded-note"><NoteContent note={note} controls/><div className="ds-inline"><Button className="ds-button secondary small" onClick={()=>peek("note",note.id)}>Quick view</Button><Button className="ds-button ghost small" onClick={()=>go("/notes/"+note.id)}>Open as page <ArrowUpRight size={14}/></Button></div></div>
   </details>;
 }
 export function NotesList({accountId}:{accountId?:string}) {
@@ -85,7 +88,6 @@ export function NotesList({accountId}:{accountId?:string}) {
   const author=p.get("noteAuthor")??"";
   const from=p.get("noteFrom")??"",to=p.get("noteTo")??"";
   const onlyOpen=p.get("openActions")==="yes";
-  const [filters,setFilters]=useState(false);
   const [limit,setLimit]=useState(80);
   const openTasks=new Set(data.tasks.filter(t=>t.status!=="Done"&&t.status!=="Cancelled").map(t=>t.id));
   const notes=data.notes.filter(n=>(!accountId||n.accountId===accountId)&&(!type||n.type===type)&&(!author||n.authorId===author)&&(!from||n.occurredAt.slice(0,10)>=from)&&(!to||n.occurredAt.slice(0,10)<=to)&&(!onlyOpen||n.actionItemTaskIds.some(id=>openTasks.has(id)))&&
@@ -98,21 +100,21 @@ export function NotesList({accountId}:{accountId?:string}) {
     visible.set(key,[...(visible.get(key)??[]),n]);
   }
   return <section className={accountId?"":"ds-page"}>
-    {!accountId&&<header className="page-heading"><div><div className="heading-line"><span className="page-glyph"><FileText size={22}/></span><h1>Notes</h1></div><p>Meeting notes, visit reports and action items.</p></div><button className="nk-btn primary" onClick={()=>open({kind:"note"})}><Plus size={16}/> New note</button></header>}
+    {!accountId&&<header className="page-heading"><div><div className="heading-line"><span className="page-glyph"><FileText size={22}/></span><h1>Notes</h1></div><p>Meeting notes, visit reports and action items.</p></div><Button className="ds-button primary" onClick={()=>open({kind:"note"})}><Plus size={16}/> New note</Button></header>}
     <div className="section-tools">
       <div className="db-tools"><SearchBox value={search} onChange={v=>set("noteSearch",v)} placeholder="Search notes"/>
-      <select aria-label="Group notes" className="nk-select" value={grouping} onChange={e=>set("noteGroup",e.target.value)}><option value="month">Group by month</option><option value="type">Group by type</option><option value="author">Group by author</option></select>
-      <div className="db-tool"><button className="nk-btn secondary small" onClick={()=>setFilters(v=>!v)} aria-expanded={filters}>Filters</button>
-        {filters&&<div className="ds-pop">
-          <label>Type<select className="nk-select" value={type} onChange={e=>set("noteType",e.target.value)}><option value="">All types</option>{noteTypes.map(n=><option key={n}>{n}</option>)}</select></label>
-          <label>Author<select className="nk-select" value={author} onChange={e=>set("noteAuthor",e.target.value)}><option value="">All authors</option>{data.users.map(u=><option key={u.id} value={u.id}>{u.name}</option>)}</select></label>
-          <label>From<input type="date" className="nk-input" value={from} onChange={e=>set("noteFrom",e.target.value)}/></label><label>To<input type="date" className="nk-input" value={to} onChange={e=>set("noteTo",e.target.value)}/></label>
-          <label className="ds-inline"><input type="checkbox" checked={onlyOpen} onChange={e=>set("openActions",e.target.checked?"yes":"")}/> Open action items</label>
-        </div>}</div>
-      </div>{accountId&&<button className="nk-btn secondary small" onClick={()=>open({kind:"note",accountId})}><Plus size={14}/> New note</button>}
+      <FilterPicker label="Group notes" value={grouping} onChange={value => set("noteGroup",value||"month")} options={[{id:"month",name:"Group by month"},{id:"type",name:"Group by type"},{id:"author",name:"Group by author"}]}/>
+      <ControlPopover trigger={<Button type="button" className="ds-button secondary small">Filters</Button>}>
+        <FilterPicker label="Note type" value={type} onChange={value => set("noteType",value)} options={[{id:"",name:"All types"},...noteTypes]}/>
+        <FilterPicker label="Note author" value={author} onChange={value => set("noteAuthor",value)} options={[{id:"",name:"All authors"},...data.users]}/>
+        <label>From<TextInput type="date" className="ds-input" value={from} onChange={e=>set("noteFrom",e.target.value)}/></label>
+        <label>To<TextInput type="date" className="ds-input" value={to} onChange={e=>set("noteTo",e.target.value)}/></label>
+        <label className="ds-inline"><Checkbox checked={onlyOpen} onCheckedChange={checked => set("openActions",checked?"yes":"")}/> Open action items</label>
+      </ControlPopover>
+      </div>{accountId&&<Button className="ds-button secondary small" onClick={()=>open({kind:"note",accountId})}><Plus size={14}/> New note</Button>}
     </div>
     {!notes.length?<Empty title="No matching notes" detail="Try a different search or add a note."/>:[...visible].map(([title,list])=><section className="stack-section" key={title}><h3>{title}</h3>{list.map(note=><NoteRow key={note.id} note={note} search={search} global={!accountId}/>)}</section>)}
-    {notes.length===limit&&<button className="nk-btn ghost small" onClick={()=>setLimit(x=>x+80)}>Show more notes</button>}
+    {notes.length===limit&&<Button className="ds-button ghost small" onClick={()=>setLimit(x=>x+80)}>Show more notes</Button>}
   </section>;
 }
 export function NoteDocument({note,compact=false}:{note:Note;compact?:boolean}) {
@@ -121,12 +123,12 @@ export function NoteDocument({note,compact=false}:{note:Note;compact?:boolean}) 
   const [showHistory,setShowHistory]=useState(false);
   const canEdit=noteEditable(data.user,note);
   return <article className={compact?"ds-document compact":"ds-page ds-document"}>
-    <div className="page-heading"><div><div className="heading-line"><span className="page-glyph"><FileText size={20}/></span><h1>{note.title}</h1></div><p><Tag>{note.type}</Tag> <Tag>{note.visibility}</Tag></p></div>{canEdit&&<button className="nk-btn secondary" onClick={()=>open({kind:"note",id:note.id})}>Edit note</button>}</div>
+    <div className="page-heading"><div><div className="heading-line"><span className="page-glyph"><FileText size={20}/></span><h1>{note.title}</h1></div><p><Tag>{note.type}</Tag> <Tag>{note.visibility}</Tag></p></div>{canEdit&&<Button className="ds-button secondary" onClick={()=>open({kind:"note",id:note.id})}>Edit note</Button>}</div>
     <dl className="document-properties"><dt>Account</dt><dd><button className="text-button" onClick={()=>go(accountsRoute(note.accountId,"notes"))}>{account?.name}</button></dd><dt>Meeting date</dt><dd>{formatDate(note.occurredAt,data.timezone,true)}</dd><dt>Author</dt><dd><Person id={note.authorId}/></dd><dt>Attendees</dt><dd>{note.attendeeUserIds.map(id=><Person key={id} id={id}/>)}</dd>
     {note.outcome&&<><dt>Outcome</dt><dd>{note.outcome}</dd></>}{note.nextStepAt&&<><dt>Next step</dt><dd>{formatDate(note.nextStepAt,data.timezone,true)}</dd></>}</dl>
     <NoteContent note={note} controls/>
     <section className="stack-section"><h3>Comments</h3>{note.comments.map(c=><div className="comment-item" key={c.id}><Person id={c.by}/><span className="meta">{formatDate(c.at,data.timezone,true)}</span><p>{c.text}</p></div>)}
-      <form className="inline-task" onSubmit={event=>{event.preventDefault();const value=String(new FormData(event.currentTarget).get("comment")??"");if(run(()=>repo.comment(note.id,value),"Comment added."))event.currentTarget.reset();}}><input className="nk-input" name="comment" required placeholder="Write a comment" aria-label="Comment"/><button className="nk-btn secondary small">Add comment</button></form></section>
-    {note.revisions.length>0&&<section className="stack-section"><button className="nk-btn ghost small" aria-expanded={showHistory} onClick={()=>setShowHistory(x=>!x)}>Version history · {note.revisions.length}</button>{showHistory&&note.revisions.map((r,i)=><details key={r.at+i}><summary>{formatDate(r.at,data.timezone,true)} · {data.users.find(u=>u.id===r.by)?.name??"User"}</summary><NoteContent note={{...note,body:r.body}}/></details>)}</section>}
+      <form className="inline-task" onSubmit={event=>{event.preventDefault();const value=String(new FormData(event.currentTarget).get("comment")??"");if(run(()=>repo.comment(note.id,value),"Comment added."))event.currentTarget.reset();}}><input className="ds-input" name="comment" required placeholder="Write a comment" aria-label="Comment"/><Button className="ds-button secondary small">Add comment</Button></form></section>
+    {note.revisions.length>0&&<section className="stack-section"><Button className="ds-button ghost small" aria-expanded={showHistory} onClick={()=>setShowHistory(x=>!x)}>Version history · {note.revisions.length}</Button>{showHistory&&note.revisions.map((r,i)=><details key={r.at+i}><summary>{formatDate(r.at,data.timezone,true)} · {data.users.find(u=>u.id===r.by)?.name??"User"}</summary><NoteContent note={{...note,body:r.body}}/></details>)}</section>}
   </article>;
 }

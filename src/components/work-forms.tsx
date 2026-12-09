@@ -1,12 +1,15 @@
 "use client";
 
-import { useState } from "react";
-import { EditorContent, useEditor } from "@tiptap/react";
-import StarterKit from "@tiptap/starter-kit";
-import TaskListExtension from "@tiptap/extension-task-list";
+import { Button, FormOverlay, PeoplePicker, Picker, TextArea, VisitPhotos } from "./ui";
+import { Editor, EditorBlock, EditorContent, EditorMark, EditorToolbar, useEditorInstance } from "@/vendor/dice-ui/ui/editor";
+import { SelectionToolbar, SelectionToolbarItem } from "@/vendor/dice-ui/ui/selection-toolbar";
+import { CheckboxGroup, CheckboxGroupItem, CheckboxGroupList } from "@/vendor/dice-ui/ui/checkbox-group";
+import { Rating, RatingItem } from "@/vendor/dice-ui/ui/rating";
+
+import { useContext, useEffect, useRef, useState, type RefObject } from "react";
 import { ActionItem, Callout, NoteMention, NoteToggle, actionIds } from "./note-blocks";
-import { Bold, List, ListOrdered, MapPin, Quote, SquareCheck, Type } from "lucide-react";
-import type { JSONContent } from "@tiptap/core";
+import { Bold, Italic, MapPin } from "lucide-react";
+import type { Editor as TiptapEditor, JSONContent } from "@tiptap/core";
 import {
   noteTypes, priorities, prospectiveSections, reportSections, seatSizes, setupSections, taskStatuses, taskTypes, visitPurposes,
   type Note, type VisitReport, type Contact, type Task, type Visit,
@@ -17,7 +20,7 @@ import { Footer, Form, Input, Row, Select, choice, many, optional, read } from "
 import { Person, Tag, useConsole, type Modal } from "./shared";
 
 function PeopleSelection({label,name,options,selected=[],wide=true}:{label:string;name:string;options:{id:string;name:string}[];selected?:string[];wide?:boolean}) {
-  return <Row label={label} wide={wide}><select className="nk-select multiselect" multiple name={name} defaultValue={selected} aria-label={label}>{options.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></Row>;
+  return <Row label={label} wide={wide}><PeoplePicker name={name} label={label} options={options} initial={selected}/></Row>;
 }
 function DatedValue(value:string,zone:string) {
   if(!value.trim())return undefined;
@@ -60,9 +63,9 @@ export function TaskForm({modal}:{modal:Modal}) {
       <Row label="Repeat interval"><Input name="every" type="number" min={1} max={90} value={task?.recurrence?.every??1}/></Row>
       <PeopleSelection label="Related contacts" name="contacts" options={contacts} selected={task?.contactIds}/>
       <PeopleSelection label="Watchers" name="watchers" options={options} selected={task?.watcherIds}/>
-      <Row label="Description" wide><textarea name="description" className="nk-textarea" rows={3} defaultValue={task?.description}/></Row>
+      <Row label="Description" wide><TextArea name="description" className="ds-textarea" rows={3} defaultValue={task?.description}/></Row>
     </div>
-    <Footer label={task?"Save task":"Create task"} extra={task&&canDelete(data.user)&&<button type="button" className="nk-btn ghost" onClick={()=>open({kind:"bulk",ids:[task.id],action:"delete-task"})}>Delete</button>}/>
+    <Footer label={task?"Save task":"Create task"} extra={task&&canDelete(data.user)&&<Button type="button" className="ds-button ghost" onClick={()=>open({kind:"bulk",ids:[task.id],action:"delete-task"})}>Delete</Button>}/>
   </Form>;
 }
 
@@ -73,12 +76,19 @@ function docText(body:string):JSONContent {
 function NumberControl({name,value,max,min=0}:{name:string;value?:number;max:number;min?:number}) {
   return <Input name={name} value={value??min} type="number" min={min} max={max} required/>;
 }
+function SetupChecklist({ report }: { report?: Extract<VisitReport,{kind:"Registered"}> }) {
+  const [selected,setSelected] = useState<string[]>(setupSections.filter(label => report?.setupChecklist[label]));
+  return <CheckboxGroup value={selected} onValueChange={setSelected} aria-label="Setup checklist">
+    {selected.map(value => <input type="hidden" name="setup" key={value} value={value}/>)}
+    <CheckboxGroupList className="form-grid">{setupSections.map(label => <CheckboxGroupItem key={label} value={label}>{label}</CheckboxGroupItem>)}</CheckboxGroupList>
+  </CheckboxGroup>;
+}
 function ReportFields({kind,report,contact}:{kind:"Registered"|"Prospective";report?:VisitReport;contact?:Contact}) {
   if(kind==="Registered"){
     const prev=report?.kind==="Registered"?report:undefined;
     return <div className="visit-assessment"><h3>Registered venue assessment</h3>
       {reportSections.map((label,i)=><div className="assessment-row" key={label}><Row label={label+" score / 10"}><NumberControl name={"score"+i} value={prev?.sections[label].score??7} max={10}/></Row><Row label="Remarks"><Input name={"remarks"+i} value={prev?.sections[label].remarks}/></Row></div>)}
-      <strong>Setup checklist</strong><div className="form-grid">{setupSections.map((label,i)=><label className="ds-inline" key={label}><input type="checkbox" name={"setup"+i} defaultChecked={prev?.setupChecklist[label]??false}/>{label}</label>)}</div>
+      <strong>Setup checklist</strong><SetupChecklist report={prev}/>
     </div>;
   }
   const prev=report?.kind==="Prospective"?report:undefined;
@@ -90,11 +100,11 @@ function ReportFields({kind,report,contact}:{kind:"Registered"|"Prospective";rep
     <Row label="Interest"><Select name="interest" options={["Low","Medium","High"]} value={prev?.interest??"Medium"}/></Row>
     <Row label="Onboarding outcome"><Select name="reportOutcome" options={["Onboarded","Not onboarded"]} value={prev?.outcome??"Not onboarded"}/></Row>
     <label className="ds-inline form-wide"><input type="checkbox" name="decisionMaker" defaultChecked={prev?.decisionMaker??true}/> Decision maker</label>
-    {prospectiveSections.map((label,i)=><Row label={label+" need / 5"} key={label}><NumberControl name={"need"+i} value={prev?.needs[label]??3} min={1} max={5}/></Row>)}
+    {prospectiveSections.map((label,i)=><Row label={label+" need / 5"} key={label}><Rating name={"need"+i} aria-label={label + " need out of 5"} defaultValue={prev?.needs[label]??3} max={5} required>{Array.from({length:5},(_,index) => <RatingItem key={index}/>)}</Rating></Row>)}
   </div></div>;
 }
 function toReport(f:FormData,kind:"Registered"|"Prospective"):VisitReport {
-  if(kind==="Registered")return {kind,sections:Object.fromEntries(reportSections.map((label,i)=>[label,{score:Number(read(f,"score"+i)),remarks:optional(f,"remarks"+i)}])) as Extract<VisitReport,{kind:"Registered"}>["sections"],setupChecklist:Object.fromEntries(setupSections.map((label,i)=>[label,f.has("setup"+i)]))};
+  if(kind==="Registered")return {kind,sections:Object.fromEntries(reportSections.map((label,i)=>[label,{score:Number(read(f,"score"+i)),remarks:optional(f,"remarks"+i)}])) as Extract<VisitReport,{kind:"Registered"}>["sections"],setupChecklist:Object.fromEntries(setupSections.map(label=>[label,many(f,"setup").includes(label)]))};
   return {kind,contactName:read(f,"contactMet"),decisionMaker:f.has("decisionMaker"),contactRole:choice(f,"contactRole",["Owner","Manager","Staff"] as const),
     currentSoftware:optional(f,"currentSoftware"),seatSize:choice(f,"seatSize",seatSizes),needs:Object.fromEntries(prospectiveSections.map((label,i)=>[label,Number(read(f,"need"+i))])),
     interest:choice(f,"interest",["Low","Medium","High"] as const),outcome:choice(f,"reportOutcome",["Onboarded","Not onboarded"] as const)};
@@ -105,6 +115,25 @@ async function fileImages(f:FormData) {
   return Promise.all(images.map(file=>new Promise<string>((resolve,reject)=>{
     const reader=new FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=()=>reject(Error("Could not read the photo."));reader.readAsDataURL(file);
   })));
+}
+
+const noteExtensions = [ActionItem, Callout, NoteToggle, NoteMention];
+
+function EditorBinding({ target }: { target: RefObject<TiptapEditor | null> }) {
+  const editor = useEditorInstance();
+  useEffect(() => {
+    target.current = editor;
+    return () => { target.current = null; };
+  }, [editor,target]);
+  return null;
+}
+
+type MentionOption = { id: string; name: string };
+function mentionOptions(type: string, people: MentionOption[], contacts: MentionOption[], accounts: MentionOption[]) {
+  if (type === "person") return people;
+  if (type === "contact") return contacts;
+  if (type === "account") return accounts;
+  return [{id:"today",name:"today"},{id:"tomorrow",name:"tomorrow"}];
 }
 
 export function NoteForm({modal}:{modal:Modal}) {
@@ -120,20 +149,18 @@ export function NoteForm({modal}:{modal:Modal}) {
   const reportKind=reportOverride??defaultReport;
   const [commands,setCommands]=useState(false);
   const [mentionType,setMentionType]=useState<"person"|"contact"|"account"|"date"|null>(null);
-  const editor=useEditor({extensions:[StarterKit,TaskListExtension,ActionItem,Callout,NoteToggle,NoteMention],content:note?actionIds(note.body,true):docText(sampleContent[kind]),immediatelyRender:false,
-    editorProps:{attributes:{"aria-label":"Note content","role":"textbox","aria-multiline":"true"},handleKeyDown:(_view,event)=>{
-      if(event.key==="/"&&!event.ctrlKey&&!event.metaKey){setCommands(true);return true;}
-      return false;
-    }}});
+  const editorRef = useRef<TiptapEditor | null>(null);
+  const editorSurface = useRef<HTMLDivElement>(null);
+  const overlay = useContext(FormOverlay);
   if(note && !noteEditable(data.user,note))return <p>This note is read-only for your role.</p>;
   if(modal.id&&!note)return <p>This note is unavailable in your scope.</p>;
   return <Form submit={async f=>{
     const photos=visit?await fileImages(f):[];
-    const value=actionIds(editor?.getJSON()??docText(""));
+    const value=actionIds(editorRef.current?.getJSON()??docText(""));
     const scoped=accountId||read(f,"account");
     const linked=visit?.id;
     const saved=repo.saveNote({
-      title:read(f,"title"),type:kind,accountId:scoped,body:value,bodyText:editor?.getText()??"",
+      title:read(f,"title"),type:kind,accountId:scoped,body:value,bodyText:editorRef.current?.getText()??"",
       occurredAt:toUtc(read(f,"occurredAt"),data.timezone)!,contactIds:many(f,"contacts"),attendeeUserIds:many(f,"attendees"),
       visibility:linked?"Team":choice(f,"visibility",["Team","Private"] as const),pinned:f.has("pinned"),
       outcome:optional(f,"outcome"),nextStepAt:toUtc(read(f,"nextStepAt"),data.timezone),visitReport:kind==="Field visit"?toReport(f,reportKind):undefined,
@@ -145,7 +172,7 @@ export function NoteForm({modal}:{modal:Modal}) {
     <div className="form-grid">
       <Row label="Title" wide><Input name="title" value={note?.title??(visit?visit.purpose+" visit":undefined)} required/></Row>
       <Row label="Account"><Select name="account" options={data.accounts} value={accountId} onChange={setAccountId} disabled={!!(note||visit||modal.accountId)} required empty="Choose account"/></Row>
-      <Row label="Template"><Select name="type" options={noteTypes} value={kind} disabled={!!visit} onChange={value=>{setKind(value as Note["type"]);if(!note && !editor?.getText().trim())editor?.commands.setContent(docText(sampleContent[value]));}}/></Row>
+      <Row label="Template"><Select name="type" options={noteTypes} value={kind} disabled={!!visit} onChange={value=>{setKind(value as Note["type"]);if(!note && !editorRef.current?.getText().trim())editorRef.current?.commands.setContent(docText(sampleContent[value]));}}/></Row>
       <Row label="Meeting date and time"><Input name="occurredAt" type="datetime-local" value={localInput(note?.occurredAt??Date.now(),data.timezone)} required/></Row>
       <Row label="Visibility"><Select name="visibility" options={["Team","Private"]} value={note?.visibility??"Team"} disabled={!!visit}/></Row>
       <PeopleSelection label="Contacts met" name="contacts" options={contacts} selected={note?.contactIds}/>
@@ -156,20 +183,28 @@ export function NoteForm({modal}:{modal:Modal}) {
     </div>
     {kind==="Field visit"&&<><Row label="Assessment type"><Select name="reportKind" value={reportKind} options={["Registered","Prospective"]} key={reportKind} onChange={value=>setReportOverride(value as "Registered"|"Prospective")}/></Row>
       <ReportFields key={reportKind+accountId} kind={reportKind} report={note?.visitReport} contact={contacts[0]}/></>}
-    {visit&&<Row label="Visit photos"><input type="file" name="photos" accept="image/jpeg,image/png,image/webp,image/gif" multiple/></Row>}
-    <div className="block-editor ds-field"><strong>Meeting notes</strong>
-      <div className="editor-toolbar" onMouseDown={event=>event.preventDefault()}>
-        <button type="button" className="nk-btn ghost small icon-btn" aria-label="Bold" onClick={()=>editor?.chain().focus().toggleBold().run()}><Bold size={15}/></button>
-        <button type="button" className="nk-btn ghost small icon-btn" aria-label="Heading" onClick={()=>editor?.chain().focus().toggleHeading({level:2}).run()}><Type size={15}/></button>
-        <button type="button" className="nk-btn ghost small icon-btn" aria-label="Bullet list" onClick={()=>editor?.chain().focus().toggleBulletList().run()}><List size={15}/></button>
-        <button type="button" className="nk-btn ghost small icon-btn" aria-label="Numbered list" onClick={()=>editor?.chain().focus().toggleOrderedList().run()}><ListOrdered size={15}/></button>
-        <button type="button" className="nk-btn ghost small icon-btn" aria-label="Action item" onClick={()=>editor?.chain().focus().toggleTaskList().run()}><SquareCheck size={15}/></button>
-        <button type="button" className="nk-btn ghost small icon-btn" aria-label="Quote" onClick={()=>editor?.chain().focus().toggleBlockquote().run()}><Quote size={15}/></button>
-        <button type="button" className="nk-btn ghost small" onClick={()=>setCommands(x=>!x)}>/ Blocks</button>
-      </div>
+    {visit&&<Row label="Visit photos"><VisitPhotos/></Row>}
+    <div className="block-editor ds-field" ref={editorSurface} onKeyDown={event => {
+      if (event.key === "/" && !event.ctrlKey && !event.metaKey && (event.target as HTMLElement).isContentEditable) {
+        event.preventDefault();
+        setCommands(true);
+      }
+    }}><strong>Meeting notes</strong>
+      <Editor format="json" defaultValue={note ? actionIds(note.body,true) : docText(sampleContent[kind])}
+        extensions={noteExtensions} labels={{ content: "Note content", taskList: "Action item" }}>
+        <EditorBinding target={editorRef}/>
+        <EditorToolbar className="editor-toolbar">
+          <EditorMark mark="bold"/>
+          <EditorBlock block="heading2" aria-label="Heading"/>
+          <EditorBlock block="bulletList"/>
+          <EditorBlock block="orderedList"/>
+          <EditorBlock block="taskList"/>
+          <EditorBlock block="blockquote"/>
+          <Button type="button" className="ds-button ghost small" onClick={()=>setCommands(x=>!x)}>/ Blocks</Button>
+        </EditorToolbar>
       {commands&&<div className="editor-commands" role="group" aria-label="Block menu">
-        {["Heading","Action item","Divider","Quote","Callout","Toggle","Mention person","Mention contact","Mention account","Mention date"].map(option=><button type="button" key={option} className="nk-btn ghost small" onClick={()=>{
-          const chain=editor?.chain().focus();
+        {["Heading","Action item","Divider","Quote","Callout","Toggle","Mention person","Mention contact","Mention account","Mention date"].map(option=><Button type="button" key={option} className="ds-button ghost small" onClick={()=>{
+          const chain=editorRef.current?.chain().focus();
           if(option==="Heading")chain?.toggleHeading({level:2}).run();
           else if(option==="Action item")chain?.toggleTaskList().run();
           else if(option==="Divider")chain?.setHorizontalRule().run();
@@ -178,23 +213,27 @@ export function NoteForm({modal}:{modal:Modal}) {
           else if(option==="Toggle")chain?.insertContent({type:"noteToggle",content:[{type:"paragraph",content:[{type:"text",text:"Details"}]}]}).run();
           else setMentionType(option.split(" ")[1] as "person"|"contact"|"account"|"date");
           setCommands(false);
-        }}>{option}</button>)}
+        }}>{option}</Button>)}
       </div>}
       {mentionType&&<div className="editor-commands">
-        <select className="nk-select" aria-label={"Select "+mentionType+" mention"} defaultValue="" onChange={event=>{
-          const opt=event.currentTarget.selectedOptions[0];
-          if(!opt?.value)return;
-          editor?.chain().focus().insertContent([{type:"noteMention",attrs:{label:opt.text,value:opt.value,object:mentionType}},{type:"text",text:" "}]).run();
-          setMentionType(null);
-        }}><option value="">Choose {mentionType}</option>{(mentionType==="person"?data.users:mentionType==="contact"?contacts:mentionType==="account"?data.accounts:[
-          {id:"today",name:"today"},{id:"tomorrow",name:"tomorrow"},
-        ]).map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select>
-        <button type="button" className="nk-btn ghost small" onClick={()=>setMentionType(null)}>Cancel</button>
+        <Picker label={"Select "+mentionType+" mention"} empty={"Choose "+mentionType} options={mentionOptions(mentionType, data.users, contacts, data.accounts)}
+          onChange={id => {
+            const item = mentionOptions(mentionType, data.users, contacts, data.accounts).find(option => option.id === id);
+            if (!item) return;
+            editorRef.current?.chain().focus().insertContent([{type:"noteMention",attrs:{label:item.name,value:id,object:mentionType}},{type:"text",text:" "}]).run();
+            setMentionType(null);
+          }}/>
+        <Button type="button" className="ds-button ghost small" onClick={()=>setMentionType(null)}>Cancel</Button>
       </div>}
-      <EditorContent className="nk-block-host" editor={editor}/>
+      <EditorContent className="note-editor-content"/>
+        <SelectionToolbar container={editorSurface} portalContainer={overlay} className="note-selection-toolbar">
+          <SelectionToolbarItem aria-label="Bold selection" onSelect={() => { editorRef.current?.chain().focus().toggleBold().run(); }}><Bold size={15}/></SelectionToolbarItem>
+          <SelectionToolbarItem aria-label="Italicize selection" onSelect={() => { editorRef.current?.chain().focus().toggleItalic().run(); }}><Italic size={15}/></SelectionToolbarItem>
+        </SelectionToolbar>
+      </Editor>
       <small className="meta">Use action items to create linked tasks after saving. Add @name or @tomorrow to specify an owner or due date.</small>
     </div>
-    <Footer label={visit?"Complete and save report":note?"Save note":"Create note"} extra={note&&canDelete(data.user)&&<button type="button" className="nk-btn ghost" onClick={()=>open({kind:"bulk",ids:[note.id],action:"delete-note"})}>Delete</button>}/>
+    <Footer label={visit?"Complete and save report":note?"Save note":"Create note"} extra={note&&canDelete(data.user)&&<Button type="button" className="ds-button ghost" onClick={()=>open({kind:"bulk",ids:[note.id],action:"delete-note"})}>Delete</Button>}/>
   </Form>;
 }
 
@@ -212,8 +251,8 @@ export function VisitForm({modal}:{modal:Modal}) {
     const notes=data.notes.filter(n=>n.accountId===accountId&&n.type==="Field visit"&&n.visitReport&&n.visibility==="Team");
     return <Form submit={async f=>{const photos=await fileImages(f);repo.completeVisit(visit.id,read(f,"report"),photos);close();toast("Visit completed.");}}>
       <Row label="Field visit report"><Select name="report" options={notes.map(n=>({id:n.id,name:n.title+" · "+formatDate(n.occurredAt,data.timezone)}))} required empty="Choose report"/></Row>
-      <Row label="Visit photos"><input type="file" name="photos" accept="image/jpeg,image/png,image/webp,image/gif" multiple/></Row>
-      <button type="button" className="nk-btn secondary small" onClick={()=>open({kind:"note",accountId,action:"complete-visit",type:visit.id})}>Write a new visit report</button>
+      <Row label="Visit photos"><VisitPhotos/></Row>
+      <Button type="button" className="ds-button secondary small" onClick={()=>open({kind:"note",accountId,action:"complete-visit",type:visit.id})}>Write a new visit report</Button>
       <Footer label="Complete visit" disabled={!notes.length}/>
     </Form>;
   }
@@ -227,17 +266,17 @@ export function VisitForm({modal}:{modal:Modal}) {
       {visit.checkIn&&<p>Checked in {formatDate(visit.checkIn.at,data.timezone,true)}{visit.checkIn.geo?" · "+visit.checkIn.geo.lat.toFixed(4)+", "+visit.checkIn.geo.lng.toFixed(4):""}</p>}
       {visit.photos.length>0&&<ul className="visit-photos">{visit.photos.map((src,i)=><li key={i}><img src={src} alt={"Visit photo "+(i+1)}/></li>)}</ul>}
       <div className="ds-inline wrap">
-        {visit.noteId&&data.notes.some(n=>n.id===visit.noteId)&&<button className="nk-btn secondary" onClick={()=>{close();go("/notes/"+visit.noteId);}}>Open report</button>}
-        {actionable&&<><button className="nk-btn secondary small" onClick={()=>open({...modal,action:"reschedule"})}>Reschedule</button>
-          {visit.status==="Scheduled"&&<><button className="nk-btn secondary small" disabled={loading} onClick={()=>{
+        {visit.noteId&&data.notes.some(n=>n.id===visit.noteId)&&<Button className="ds-button secondary" onClick={()=>{close();go("/notes/"+visit.noteId);}}>Open report</Button>}
+        {actionable&&<><Button className="ds-button secondary small" onClick={()=>open({...modal,action:"reschedule"})}>Reschedule</Button>
+          {visit.status==="Scheduled"&&<><Button className="ds-button secondary small" disabled={loading} onClick={()=>{
             if(!navigator.geolocation){toast("Location is unavailable. Use demo check-in.");return;}
             setLoading(true);navigator.geolocation.getCurrentPosition(p=>{
               run(()=>repo.checkIn(visit.id,{lat:p.coords.latitude,lng:p.coords.longitude,accuracyM:p.coords.accuracy}),"Checked in.");setLoading(false);
             },()=>{toast("Location is unavailable. Use demo check-in.");setLoading(false);},{timeout:6000});
-          }}><MapPin size={14}/> {loading?"Finding location":"Check in with location"}</button>
-          <button className="nk-btn secondary small" onClick={()=>run(()=>repo.checkIn(visit.id),"Demo check-in recorded.")}>Demo check-in</button></>}
-          <button className="nk-btn secondary small" onClick={()=>open({...modal,action:"miss"})}>Mark missed</button>
-          <button className="nk-btn primary small" onClick={()=>open({...modal,action:"complete"})}>Complete visit</button></>}
+          }}><MapPin size={14}/> {loading?"Finding location":"Check in with location"}</Button>
+          <Button className="ds-button secondary small" onClick={()=>run(()=>repo.checkIn(visit.id),"Demo check-in recorded.")}>Demo check-in</Button></>}
+          <Button className="ds-button secondary small" onClick={()=>open({...modal,action:"miss"})}>Mark missed</Button>
+          <Button className="ds-button primary small" onClick={()=>open({...modal,action:"complete"})}>Complete visit</Button></>}
       </div>
     </div>;
   }
@@ -259,7 +298,7 @@ export function VisitForm({modal}:{modal:Modal}) {
       <Row label="Purpose"><Select name="purpose" options={visitPurposes} value={visit?.purpose??"New onboarding"}/></Row>
       <Row label="Date and time"><Input name="when" type="datetime-local" value={localInput(visit?.scheduledAt??(isLog?now:now+dayMs),data.timezone)} required/></Row>
       <label className="ds-inline form-wide"><input name="rmJoins" type="checkbox" defaultChecked={visit?.rmJoins}/> RM joins this visit</label>
-      <Row label="Remarks" wide><textarea name="remarks" rows={3} className="nk-textarea" defaultValue={visit?.remarks}/></Row>
+      <Row label="Remarks" wide><TextArea name="remarks" rows={3} className="ds-textarea" defaultValue={visit?.remarks}/></Row>
     </div><Footer label={isLog?"Continue to visit report":visit?"Reschedule visit":"Schedule visit"}/>
   </Form>;
 }

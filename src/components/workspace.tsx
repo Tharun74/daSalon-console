@@ -1,7 +1,15 @@
 "use client";
 
+import { ActionMenu, ActionMenuItem, Button, FilterPicker } from "./ui";
+import { Sortable, SortableContent, SortableItem, SortableItemHandle } from "@/vendor/dice-ui/ui/sortable";
+import { CommandStack, CommandStackEmpty, CommandStackGroup, CommandStackInput, CommandStackItem, CommandStackList } from "@/vendor/dice-ui/ui/command-stack";
+import { Dialog, DialogContent, DialogTitle } from "@/vendor/dice-ui/ui/dialog";
+import { Skeleton } from "@/vendor/dice-ui/ui/skeleton";
+import { Kbd } from "@/vendor/dice-ui/ui/kbd";
+import { SkipNav, MAIN_CONTENT_ID } from "@/vendor/dice-ui/components/skip-nav";
+
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ArrowUpRight, Bell, Building2, CalendarDays, ChevronDown, ChevronsRight, CircleHelp, ClipboardList, FileText, Globe2, Menu, Moon, PanelRight, Scissors, Search, Settings2, Star, Sun, UsersRound, X } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, GripVertical, ArrowUp, ArrowUpRight, Bell, Building2, CalendarDays, ChevronDown, ChevronsRight, CircleHelp, ClipboardList, FileText, Globe2, Menu, Moon, PanelRight, Scissors, Search, Settings2, Star, Sun, UsersRound, X } from "lucide-react";
 import { defaultView, roleCode, roleNames, type Entity } from "@/data/model";
 import { WorkspaceRepository } from "@/data/repository";
 import { isOpen,localDate } from "@/data/time";
@@ -12,7 +20,7 @@ import { NoteDocument, NotesList } from "./notes";
 import { AccountRecord, accountTabs } from "./record";
 import { TaskLine, TaskList } from "./tasks";
 import { VisitList } from "./visits";
-import { Empty, Tag, WorkspaceContext, abbrev, accountsRoute, entityIcons, useConsole, type Modal } from "./shared";
+import { Empty, Tag, WorkspaceContext, InitialsAvatar, accountsRoute, entityIcons, useConsole, type Modal } from "./shared";
 
 const navigation = [
   {title:"Accounts",path:"/accounts",icon:Building2},
@@ -35,8 +43,8 @@ export function Workspace() {
     createState().then(r=>{if(live)setRepo(r);},e=>{if(live)setError(String(e));});
     return()=>{live=false;};
   },[]);
-  if(error)return <div className="loading-shell"><strong>Console couldn’t open</strong><span>{error}</span><button className="nk-btn secondary" onClick={()=>window.location.reload()}>Try again</button></div>;
-  if(!repo)return <div className="loading-shell" aria-busy="true"><span className="brand-symbol"><Scissors size={19}/></span><strong>da Salon Console</strong><div className="skeleton-lines">{Array.from({length:6},(_,i)=><div className="nk-skeleton" key={i}/>)}</div></div>;
+  if(error)return <div className="loading-shell"><strong>Console couldn’t open</strong><span>{error}</span><Button className="ds-button secondary" onClick={()=>window.location.reload()}>Try again</Button></div>;
+  if(!repo)return <div className="loading-shell" aria-busy="true"><span className="brand-symbol"><Scissors size={19}/></span><strong>da Salon Console</strong><div className="skeleton-lines">{Array.from({length:6},(_,i)=><Skeleton key={i}/>)}</div></div>;
   return <WorkspaceLive repo={repo}/>;
 }
 
@@ -55,7 +63,6 @@ function WorkspaceLive({repo}:{repo:WorkspaceRepository}) {
   });
   const [queue,setQueue]=useState<{ids:string[];index:number}|null>(null);
   const [split,setSplit]=useState(false);
-  const [reminders,setReminders]=useState(false);
   const [later,setLater]=useState(false);
   const popRef=useRef<string>("/");
   const path=href.pathname;
@@ -85,7 +92,7 @@ function WorkspaceLive({repo}:{repo:WorkspaceRepository}) {
     window.history[replace?"replaceState":"pushState"](null,"",url.pathname+url.search);
     setLocation(url.href);
     if(current.pathname!==url.pathname){
-      setDrawer(false);setReminders(false);
+      setDrawer(false);
       requestAnimationFrame(()=>panelRef.current?.scrollTo(0,scrollPosition.current.get(url.pathname)??0));
     }
   },[]);
@@ -159,22 +166,41 @@ function WorkspaceLive({repo}:{repo:WorkspaceRepository}) {
     <Keyboard palette={palette} setPalette={setPalette} modal={modal} drawer={drawer} setDrawer={setDrawer} accountId={account?.id??scopedPeek?.id}
       queueActive={!!currentTask} bump={bumpQueue} toggleSplit={()=>setSplit(x=>!x)}/>
     <div className="ds-shell">
+      <SkipNav/>
       {drawer&&<button className="mobile-scrim" aria-label="Close navigation" onClick={()=>setDrawer(false)}/>}
       <aside className={"ds-sidebar "+(drawer?"show":"")} aria-label="Workspace navigation">
-        <div className="workspace-brand"><span className="brand-symbol"><Scissors size={19}/></span><div><strong>da Salon</strong><small>Console · {currentCountry?.name??"All countries"}</small></div><button className="nk-btn ghost small icon-btn mobile-only" onClick={()=>setDrawer(false)} aria-label="Close navigation"><X size={18}/></button></div>
+        <div className="workspace-brand"><span className="brand-symbol"><Scissors size={19}/></span><div><strong>da Salon</strong><small>Console · {currentCountry?.name??"All countries"}</small></div><Button className="ds-button ghost small icon-btn mobile-only" onClick={()=>setDrawer(false)} aria-label="Close navigation"><X size={18}/></Button></div>
         <div className="sidebar-body">
-          <button className="sidebar-search" onClick={()=>setPalette(true)}><Search size={17}/><span>Search workspace</span><kbd>⌘ K</kbd></button>
+          <button className="sidebar-search" onClick={()=>setPalette(true)}><Search size={17}/><span>Search workspace</span><Kbd>⌘ K</Kbd></button>
           <div className="sidebar-label">Workspace</div>
           <nav>{navigation.map(({title,path,icon:Icon})=><button className={"sidebar-item "+(activeNav?.path===path?"active":"")} key={path} onClick={()=>{go(path);setDrawer(false);}} aria-current={activeNav?.path===path?"page":undefined}>
             <Icon size={17}/><span>{title}</span>{title==="My tasks"&&dueCount>0&&<small className="nav-count">{dueCount}</small>}
           </button>)}</nav>
           <div className="sidebar-label">Favorites</div>
-          {data.preferences.favorites.length?data.preferences.favorites.map(id=>{
-            const a=data.accounts.find(x=>x.id===id);
-            return a&&<button key={id} className="sidebar-item" draggable onDragStart={e=>e.dataTransfer.setData("text/plain",id)} onDragOver={e=>e.preventDefault()}
-              onDrop={e=>{e.preventDefault();const from=e.dataTransfer.getData("text/plain");const list=[...data.preferences.favorites];if(!list.includes(from)||from===id)return;list.splice(list.indexOf(from),1);list.splice(list.indexOf(id),0,from);repo.setPreferences({favorites:list});}}
-              onClick={()=>go(accountsRoute(id))}><Star size={15}/><span>{a.name}</span></button>;
-          }):<span className="sidebar-empty">Star an account to pin it here.</span>}
+          {data.preferences.favorites.length ? <Sortable value={data.preferences.favorites} orientation="vertical"
+            getItemLabel={id => data.accounts.find(account => account.id === id)?.name ?? id}
+            onValueChange={favorites => repo.setPreferences({favorites})}>
+            <SortableContent aria-label="Favorites">
+              {data.preferences.favorites.map((id,index) => {
+                const account = data.accounts.find(record => record.id === id);
+                if (!account) return null;
+                return <SortableItem key={id} value={id} className="favorite-item">
+                  <button className="sidebar-item" onClick={() => go(accountsRoute(id))}><Star size={15}/><span>{account.name}</span></button>
+                  <SortableItemHandle type="button" aria-label={"Reorder " + account.name} aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown" onKeyDown={event => {
+                    if (!event.altKey || (event.key !== "ArrowUp" && event.key !== "ArrowDown")) return;
+                    event.preventDefault();
+                    const favorites = [...data.preferences.favorites];
+                    const target = index + (event.key === "ArrowUp" ? -1 : 1);
+                    if (target < 0 || target >= favorites.length) return;
+                    favorites.splice(index,1);
+                    favorites.splice(target,0,id);
+                    repo.setPreferences({favorites});
+                    toast("Favorite moved.");
+                  }}><GripVertical size={14}/></SortableItemHandle>
+                </SortableItem>;
+              })}
+            </SortableContent>
+          </Sortable> : <span className="sidebar-empty">Star an account to pin it here.</span>}
           <div className="sidebar-label">Saved views</div>
           {[{id:"attention",name:"Needs attention"},{id:"not-visited",name:"Not visited 30 days"},{id:"prospects",name:"Prospects in my pincodes"},{id:"onboarded",name:"Onboarded, not active"},{id:"recent",name:"Recently changed"},...data.views].map(v=><button key={v.id} className={"sidebar-item saved "+(href.searchParams.get("view")===v.id&&root==="accounts"&&!recordId?"active":"")}
               onClick={()=>go("/accounts?view="+encodeURIComponent(v.id))}><Settings2 size={14}/><span>{v.name}</span></button>)}
@@ -182,32 +208,37 @@ function WorkspaceLive({repo}:{repo:WorkspaceRepository}) {
           {later&&upcoming.map(([id,title])=><button key={id} className="sidebar-item upcoming" onClick={()=>go("/later/"+id)}>{title}</button>)}
         </div>
         <footer className="sidebar-footer">
-          <div className="sidebar-tools"><button className="nk-btn ghost small" onClick={()=>setModal({kind:"settings"})}><Settings2 size={15}/> Settings</button><button className="nk-btn ghost small icon-btn" title={"Switch to "+(theme==="dark"?"light":"dark")+" theme"} aria-label="Toggle theme" onClick={()=>setTheme(x=>x==="dark"?"light":"dark")}>{theme==="dark"?<Sun size={17}/>:<Moon size={17}/>}</button></div>
-          <div className="role-switch"><span className="nk-avatar purple">{abbrev(data.user.name)}</span><div><strong>{data.user.name}</strong><small>{roleNames[data.user.role]} · Demo</small></div><ChevronDown size={15}/>
-            <select value={data.user.id} aria-label="Switch demo role" onChange={e=>changeUser(e.target.value)}>
-              {Object.entries(roleNames).map(([role,label])=><optgroup key={role} label={label}>{repo.personas().filter(u=>u.role===role).map(u=><option key={u.id} value={u.id}>{label} · {u.name}{u.countryId?" · "+u.countryId:""}</option>)}</optgroup>)}
-            </select>
-          </div>
+          <div className="sidebar-tools"><Button className="ds-button ghost small" onClick={()=>setModal({kind:"settings"})}><Settings2 size={15}/> Settings</Button><Button className="ds-button ghost small icon-btn" title={"Switch to "+(theme==="dark"?"light":"dark")+" theme"} aria-label="Toggle theme" onClick={()=>setTheme(x=>x==="dark"?"light":"dark")}>{theme==="dark"?<Sun size={17}/>:<Moon size={17}/>}</Button></div>
+          <FilterPicker label="Switch demo role" value={data.user.id} onChange={id => { if (id) changeUser(id); }}
+            triggerClassName="role-switch" triggerContent={<>
+              <InitialsAvatar name={data.user.name}/>
+              <span className="role-current"><strong>{data.user.name}</strong><small>{roleNames[data.user.role]} · Demo</small></span><ChevronDown size={15}/>
+            </>} options={repo.personas().map(user => ({id:user.id,name:roleNames[user.role] + " · " + user.name + (user.countryId ? " · "+user.countryId : "")}))}/>
+
         </footer>
       </aside>
       <div className="main-area">
         <header className="console-topbar">
           <div className="ds-inline breadcrumb">
-            <button className="nk-btn ghost small icon-btn mobile-only" onClick={()=>setDrawer(true)} aria-label="Open navigation"><Menu size={19}/></button>
+            <Button className="ds-button ghost small icon-btn mobile-only" onClick={()=>setDrawer(true)} aria-label="Open navigation"><Menu size={19}/></Button>
             <Globe2 size={15} className="desktop-only"/><span className="desktop-only">Workspace</span><span className="desktop-only">/</span>
             {activeNav?<button className="text-button" onClick={()=>go(activeNav.path)}>{activeNav.title}</button>:<span>Coming later</span>}
             {account&&<><span>/</span><strong>{account.name}</strong></>}
           </div>
           <div className="ds-inline">
             {account&&<RecordNavigation accountId={account.id} tab={tab}/>}
-            {account&&!data.preferences.rail&&<button className="nk-btn ghost small icon-btn" aria-label="Show related details" onClick={()=>repo.setPreferences({rail:true})}><PanelRight size={16}/></button>}
-            <div className="db-tool"><button className="nk-btn ghost small icon-btn notification" aria-label="Task reminders" aria-expanded={reminders} onClick={()=>setReminders(x=>!x)}><Bell size={17}/>{reminderTasks.length>0&&<i/>}</button>
-            {reminders&&<div className="ds-pop reminders"><strong>Task reminders</strong>{reminderTasks.length?reminderTasks.slice(0,9).map(t=><button className="nk-btn ghost small" key={t.id} onClick={()=>{setReminders(false);setModal({kind:"task",id:t.id});}}>{t.title}</button>):<span className="meta">You’re caught up.</span>}</div>}</div>
-            <button className="nk-btn ghost small icon-btn desktop-only" aria-label="Keyboard shortcuts" onClick={()=>setModal({kind:"shortcuts"})}><CircleHelp size={17}/></button>
+            {account&&!data.preferences.rail&&<Button className="ds-button ghost small icon-btn" aria-label="Show related details" onClick={()=>repo.setPreferences({rail:true})}><PanelRight size={16}/></Button>}
+            <ActionMenu trigger={<Button type="button" className="ds-button ghost small icon-btn notification" aria-label="Task reminders"><Bell size={17}/>{reminderTasks.length > 0 && <i/>}</Button>}>
+              <strong>Task reminders</strong>
+              {reminderTasks.length ? reminderTasks.slice(0,9).map(task =>
+                <ActionMenuItem key={task.id} onClick={() => setModal({kind:"task",id:task.id})}>{task.title}</ActionMenuItem>
+              ) : <span className="meta">You’re caught up.</span>}
+            </ActionMenu>
+            <Button className="ds-button ghost small icon-btn desktop-only" aria-label="Keyboard shortcuts" onClick={()=>setModal({kind:"shortcuts"})}><CircleHelp size={17}/></Button>
           </div>
         </header>
         {repo.error&&<div className="storage-banner" role="status">{repo.error}</div>}
-        <div className="workspace-scroll" ref={panelRef}>
+        <div className="workspace-scroll" id={MAIN_CONTENT_ID} ref={panelRef}>
           {account?split?<div className="split-layout"><SplitList accountId={account.id} tab={tab}/><AccountRecord key={account.id} account={account} tab={accountTabs.includes(tab as typeof accountTabs[number])?tab:"overview"} split toggleSplit={()=>setSplit(false)}/></div>:
             <AccountRecord key={account.id} account={account} tab={accountTabs.includes(tab as typeof accountTabs[number])?tab:"overview"} toggleSplit={()=>setSplit(true)}/>:
             root==="accounts"?recordId?<Empty title="Account unavailable" detail="This record may be outside your current role’s scope." action={()=>go("/accounts")} label="Back to accounts"/>:<AccountsPage key={data.user.id}/>:
@@ -225,14 +256,14 @@ function WorkspaceLive({repo}:{repo:WorkspaceRepository}) {
       </nav>
     </div>
     {peekParam&&<aside className="record-peek" aria-label="Quick view">
-      <header className="peek-header"><button className="nk-btn ghost small icon-btn" aria-label="Close quick view" onClick={()=>{setQueue(null);query({peek:undefined,focusTask:undefined});}}><ChevronsRight size={20}/></button><span>{currentTask&&queue?"Task queue · "+(queue.index+1)+" of "+queue.ids.length:"Quick view"}</span>
-      {peekPage&&<button className="nk-btn secondary small" onClick={()=>go(peekPage)}>Open as page <ArrowUpRight size={14}/></button>}</header>
-      {currentTask&&queue&&<div className="queue-bar"><div><strong>{currentTask.title}</strong><small>⌘ / Ctrl Enter to complete · S to skip</small></div><button className="nk-btn ghost small" onClick={()=>bumpQueue(false)}>Skip</button><button className="nk-btn primary small" onClick={()=>bumpQueue(true)}>Done & next</button></div>}
+      <header className="peek-header"><Button className="ds-button ghost small icon-btn" aria-label="Close quick view" onClick={()=>{setQueue(null);query({peek:undefined,focusTask:undefined});}}><ChevronsRight size={20}/></Button><span>{currentTask&&queue?"Task queue · "+(queue.index+1)+" of "+queue.ids.length:"Quick view"}</span>
+      {peekPage&&<Button className="ds-button secondary small" onClick={()=>go(peekPage)}>Open as page <ArrowUpRight size={14}/></Button>}</header>
+      {currentTask&&queue&&<div className="queue-bar"><div><strong>{currentTask.title}</strong><small>⌘ / Ctrl Enter to complete · S to skip</small></div><Button className="ds-button ghost small" onClick={()=>bumpQueue(false)}>Skip</Button><Button className="ds-button primary small" onClick={()=>bumpQueue(true)}>Done & next</Button></div>}
       <div className="peek-scroll">{scopedPeek?<AccountRecord key={scopedPeek.id} account={scopedPeek} compact/>:notePeek?<NoteDocument key={notePeek.id} note={notePeek} compact/>:contactPeek?<ContactDocument key={contactPeek.id} contact={contactPeek} compact/>:taskPeek?<div className="peek-task"><h2>{taskPeek.title}</h2><TaskLine task={taskPeek}/><p>{taskPeek.description}</p></div>:<Empty title="Record unavailable"/>}</div>
     </aside>}
     {modal&&<ModalDialog key={[modal.kind,modal.id,modal.accountId,modal.action,modal.type].join("|")} modal={modal}/>}
-    {palette&&<CommandPalette onClose={()=>setPalette(false)} onSwitch={()=>{setPalette(false);setDrawer(true);requestAnimationFrame(()=>document.querySelector<HTMLSelectElement>("[aria-label='Switch demo role']")?.focus());}}/>}
-    {message&&<div className={"ds-toast "+(modal?"on-modal":"")} role="status"><span>{message}</span><button className="nk-btn ghost small icon-btn" aria-label="Dismiss notification" onClick={()=>setMessage("")}><X size={15}/></button></div>}
+    {palette&&<CommandPalette onClose={()=>setPalette(false)} onSwitch={()=>{setPalette(false);setDrawer(true);requestAnimationFrame(()=>document.querySelector<HTMLButtonElement>("[aria-label='Switch demo role']")?.click());}}/>}
+    {message&&<div className={"ds-toast "+(modal?"on-modal":"")} role="status"><span>{message}</span><Button className="ds-button ghost small icon-btn" aria-label="Dismiss notification" onClick={()=>setMessage("")}><X size={15}/></Button></div>}
   </WorkspaceContext.Provider>;
 }
 
@@ -246,12 +277,12 @@ function RecordNavigation({accountId,tab}:{accountId:string;tab:string}) {
   const {go}=useConsole();
   const accounts=useAccountList();
   const i=accounts.findIndex(a=>a.id===accountId);
-  return <div className="ds-inline desktop-only"><button className="nk-btn ghost small icon-btn" disabled={i<=0} onClick={()=>go(accountsRoute(accounts[i-1].id,tab))} aria-label="Previous account"><ArrowUp size={16}/></button><button className="nk-btn ghost small icon-btn" disabled={i<0||i+1>=accounts.length} onClick={()=>go(accountsRoute(accounts[i+1].id,tab))} aria-label="Next account"><ArrowDown size={16}/></button></div>;
+  return <div className="ds-inline desktop-only"><Button className="ds-button ghost small icon-btn" disabled={i<=0} onClick={()=>go(accountsRoute(accounts[i-1].id,tab))} aria-label="Previous account"><ArrowUp size={16}/></Button><Button className="ds-button ghost small icon-btn" disabled={i<0||i+1>=accounts.length} onClick={()=>go(accountsRoute(accounts[i+1].id,tab))} aria-label="Next account"><ArrowDown size={16}/></Button></div>;
 }
 function SplitList({accountId,tab}:{accountId:string;tab:string}) {
   const {href,go}=useConsole();
   const records=useAccountList();
-  return <aside className="split-list"><button className="nk-btn ghost small" onClick={()=>go(href.searchParams.get("from")??"/accounts")}><ArrowLeft size={14}/> Accounts</button>
+  return <aside className="split-list"><Button className="ds-button ghost small" onClick={()=>go(href.searchParams.get("from")??"/accounts")}><ArrowLeft size={14}/> Accounts</Button>
     {records.map(a=><button className={"split-item "+(a.id===accountId?"active":"")} key={a.id} onClick={()=>go(accountsRoute(a.id,tab))}><strong>{a.name}</strong><small>{a.city} · {a.stage}</small></button>)}</aside>;
 }
 function Keyboard({palette,setPalette,modal,drawer,setDrawer,accountId,queueActive,bump,toggleSplit}:{
@@ -296,10 +327,7 @@ type SearchEntry={id:string;kind:Entity|"action";title:string;meta?:string;run:(
 function CommandPalette({onClose,onSwitch}:{onClose:()=>void;onSwitch:()=>void}) {
   const {data,go,open,peek}=useConsole();
   const [search,setSearch]=useState("");
-  const [selected,setSelected]=useState(0);
   const [recents]=useState<string[]>(()=>{try{return JSON.parse(localStorage.getItem("da-salon-recent")??"[]");}catch{return [];}});
-  const ref=useRef<HTMLDialogElement>(null);
-  useEffect(()=>{const dialog=ref.current;dialog?.showModal();return()=>dialog?.close();},[]);
   const q=search.trim().toLowerCase();
   const matches=(...values:(string|undefined)[])=>values.some(v=>v?.toLowerCase().includes(q));
   const entities:SearchEntry[]=[
@@ -324,18 +352,34 @@ function CommandPalette({onClose,onSwitch}:{onClose:()=>void;onSwitch:()=>void})
     if(entry.kind==="account")try{localStorage.setItem("da-salon-recent",JSON.stringify([entry.id,...recents.filter(id=>id!==entry.id)].slice(0,5)));}catch{}
     onClose(); if(side&&entry.peek)entry.peek();else entry.run();
   };
-  let index=-1;
-  return <dialog className="ds-dialog command-dialog" aria-label="Search workspace" ref={ref} onCancel={e=>{e.preventDefault();onClose();}}>
-    <label className="palette-search"><Search size={19}/><input autoFocus value={search} onChange={e=>{setSearch(e.target.value);setSelected(0);}} aria-label="Search accounts, contacts, notes or tasks" placeholder="Search accounts, contacts, notes or tasks" onKeyDown={e=>{
-      if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();const n=(selected+(e.key==="ArrowDown"?1:-1)+entries.length)%Math.max(1,entries.length);setSelected(n);requestAnimationFrame(()=>ref.current?.querySelector("[data-selected='yes']")?.scrollIntoView({block:"nearest"}));}
-      if(e.key==="Enter"&&entries[selected]){e.preventDefault();perform(entries[selected],e.metaKey||e.ctrlKey);}
-    }}/><button className="nk-btn ghost small icon-btn" aria-label="Close search" onClick={onClose}><X size={16}/></button></label>
-    <div className="palette-items">{!entries.length&&<Empty title="No matching records"/>}{groups.map(([name,items])=>items.length>0&&<section key={name}><h3>{name}</h3>{items.map(entry=>{
-      index++;const active=index===selected;const Icon=entry.kind==="action"?ArrowRight:entityIcons[entry.kind];
-      return <button className={"palette-item "+(active?"active":"")} data-selected={active?"yes":"no"} key={entry.id} onClick={()=>perform(entry)}><Icon size={16}/><span>{entry.title}</span>{entry.meta&&<small>{entry.meta}</small>}</button>;
-    })}</section>)}</div>
-    <footer><span>↑ ↓ Navigate</span><span>↵ Open</span><span>⌘ ↵ Quick view</span><span>Esc Close</span></footer>
-  </dialog>;
+  return <Dialog open onOpenChange={next => { if (!next) onClose(); }}>
+    <DialogContent className="ds-dialog command-dialog" showCloseButton={false}>
+      <DialogTitle className="sr-only">Search workspace</DialogTitle>
+      <CommandStack search={search} onSearchChange={setSearch} shouldFilter={false}
+        onKeyDown={event => {
+          if (event.key !== "Enter" || !(event.metaKey || event.ctrlKey)) return;
+          const key = event.currentTarget.querySelector('[cmdk-item][aria-selected="true"]')?.getAttribute("data-value");
+          const entry = entries.find(item => item.kind + "-" + item.id === key);
+          if (entry) { event.preventDefault(); perform(entry, true); }
+        }}>
+        <div className="palette-search"><CommandStackInput variant="line" autoFocus placeholder="Search accounts, contacts, notes or tasks"/>
+          <Button type="button" className="ds-button ghost small icon-btn" aria-label="Close search" onClick={onClose}><X size={16}/></Button>
+        </div>
+        <CommandStackList className="palette-items">
+          <CommandStackEmpty>No matching records</CommandStackEmpty>
+          {groups.map(([name, items]) => items.length > 0 && <CommandStackGroup heading={name} key={name}>
+            {items.map(entry => {
+              const Icon = entry.kind === "action" ? ArrowRight : entityIcons[entry.kind];
+              return <CommandStackItem className="palette-item" key={entry.id} value={entry.kind + "-" + entry.id} onSelect={() => perform(entry)}>
+                <Icon size={16}/><span>{entry.title}</span>{entry.meta && <small>{entry.meta}</small>}
+              </CommandStackItem>;
+            })}
+          </CommandStackGroup>)}
+        </CommandStackList>
+      </CommandStack>
+      <footer><span><Kbd>↑</Kbd> <Kbd>↓</Kbd> Navigate</span><span><Kbd>↵</Kbd> Open</span><span><Kbd>⌘</Kbd> <Kbd>↵</Kbd> Quick view</span><span><Kbd>Esc</Kbd> Close</span></footer>
+    </DialogContent>
+  </Dialog>;
 }
 function matchesAccount(q:string,name:string) {
   const tail=q.split("new task for")[1]?.trim();

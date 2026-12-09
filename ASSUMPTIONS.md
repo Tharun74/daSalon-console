@@ -1,6 +1,6 @@
 # Prototype assumptions
 
-- The app uses the supplied CRM workflow, tokens, and licensed components. The violet da Salon identity, workspace shell, and record header use a distinct composition.
+- The app uses the supplied CRM workflow and da Salon’s white and dark themes. Dice UI and Tablecn components share the app’s tokens. Dates use the workspace timezone and forms retain the existing IndexedDB record shape.
 - The app follows the explicit stage enum in DATA_MODEL.md. The rendered path therefore distinguishes Activated and Subscribed. The documented prototype seat-size enum includes the 13–15 band.
 - Role and record scope follows DATA_MODEL.md. Country Support edits contact information and can create or manage its own work. Private notes and their linked tasks are visible to the author. An FE can find unassigned territory prospects through the prospect view and claim them. The default FE view focuses on their assigned accounts.
 - The scope checks and audit journal live in the mock repository. IndexedDB contains the fictional dataset so a person can switch demo roles. Production needs server-side authorization and persistence.

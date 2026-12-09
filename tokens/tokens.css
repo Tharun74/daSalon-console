@@ -1,27 +1,94 @@
-/* ==========================================================================
-   da Salon Console: design tokens (load AFTER vendor/notionkit/notionkit.css)
+/* da Salon workspace tokens shared by app CSS and the component registries. */
+:root {
+  color-scheme: light;
+  --ds-bg: #fff;
+  --ds-bg-sidebar: #fff;
+  --ds-bg-hover: #f5f4f7;
+  --ds-bg-callout: #f4f2f6;
+  --ds-text: #24212a;
+  --ds-text-secondary: #645f6d;
+  --ds-text-tertiary: #726c7b;
+  --ds-border: #e7e4ec;
+  --ds-border-strong: #d4cfdd;
+  --ds-accent: #724ca0;
+  --ds-on-accent: #fff;
+  --ds-danger: #b62c39;
+  --ds-scrim: #1c152958;
+  --ds-radius: 6px;
+  --ds-font: ui-sans-serif, -apple-system, "Segoe UI", system-ui, sans-serif;
+  --ds-font-mono: ui-monospace, "SF Mono", Menlo, monospace;
+  --ds-shadow-menu: 0 10px 32px #22182e26;
+}
 
-   NotionKit owns the base tokens (--nk-*): surfaces, text, borders, accent,
-   the nine hues, shadows, font stacks. This file adds ONLY:
-     1. layout/type/spacing/radius tokens NotionKit leaves implicit  (--ds-*)
-     2. the mandatory da Salon semantic colour mapping (DESIGN.md §2.2) (--ds-*)
-   Every --ds-* colour is an alias of an --nk-* token, so light/dark switching
-   is automatic. Never put a literal colour in this file.
-   ========================================================================== */
+[data-theme="dark"] {
+  color-scheme: dark;
+  --ds-bg: #201e23;
+  --ds-bg-sidebar: #242128;
+  --ds-bg-hover: #2c2831;
+  --ds-bg-callout: #2f2a35;
+  --ds-text: #f3eff6;
+  --ds-text-secondary: #c0b8c9;
+  --ds-text-tertiary: #9d94a6;
+  --ds-border: #393341;
+  --ds-border-strong: #51475a;
+  --ds-accent: #9b74c5;
+  --ds-on-accent: #1c1328;
+  --ds-danger: #f99196;
+  --ds-scrim: #110f19b3;
+  --ds-shadow-menu: 0 12px 36px #0007;
+}
 
 :root {
-  /* ---- Layout ---- */
-  --nk-page-full-max: 1600px;          /* cap for .nk-page.full on data screens */
-  --ds-rail-width: 320px;              /* account page Related rail */
-  --ds-split-list-width: 320px;        /* split view: accounts list column */
+  --ds-tag-gray-bg: #eeecf0; --ds-tag-gray-text: #50495a;
+  --ds-tint-gray: #f6f5f7; --ds-color-gray: #665d70;
+  --ds-tag-brown-bg: #f4e9e2; --ds-tag-brown-text: #744a36;
+  --ds-tint-brown: #faf4ef; --ds-color-brown: #884e36;
+  --ds-tag-orange-bg: #ffebd9; --ds-tag-orange-text: #833e15;
+  --ds-tint-orange: #fff5eb; --ds-color-orange: #a04813;
+  --ds-tag-yellow-bg: #fff1cf; --ds-tag-yellow-text: #694a0c;
+  --ds-tint-yellow: #fff8e6; --ds-color-yellow: #805912;
+  --ds-tag-green-bg: #e2f1e7; --ds-tag-green-text: #2d6646;
+  --ds-tint-green: #eff8f1; --ds-color-green: #2e6b46;
+  --ds-tag-blue-bg: #e1eef8; --ds-tag-blue-text: #2b5478;
+  --ds-tint-blue: #edf6fd; --ds-color-blue: #2e6396;
+  --ds-tag-purple-bg: #eee5f7; --ds-tag-purple-text: #5c3c80;
+  --ds-tint-purple: #f7f2fb; --ds-color-purple: #7654a0;
+  --ds-tag-red-bg: #fbe5e7; --ds-tag-red-text: #8f2e3b;
+  --ds-tint-red: #fdf1f2; --ds-color-red: #ac2e3a;
+}
+
+[data-theme="dark"] {
+  --ds-tag-gray-bg: #38343e; --ds-tag-gray-text: #ddd7e4;
+  --ds-tint-gray: #2c2831; --ds-color-gray: #c0b7ca;
+  --ds-tag-brown-bg: #4d3329; --ds-tag-brown-text: #f6ccba;
+  --ds-tint-brown: #362826; --ds-color-brown: #d99776;
+  --ds-tag-orange-bg: #553a24; --ds-tag-orange-text: #ffd5b0;
+  --ds-tint-orange: #382b22; --ds-color-orange: #ffae70;
+  --ds-tag-yellow-bg: #594827; --ds-tag-yellow-text: #f9e2a4;
+  --ds-tint-yellow: #393120; --ds-color-yellow: #e9c26c;
+  --ds-tag-green-bg: #294739; --ds-tag-green-text: #bce9c9;
+  --ds-tint-green: #273630; --ds-color-green: #8dd6a7;
+  --ds-tag-blue-bg: #293f57; --ds-tag-blue-text: #badcf8;
+  --ds-tint-blue: #263341; --ds-color-blue: #9dcbf2;
+  --ds-tag-purple-bg: #433350; --ds-tag-purple-text: #edd7fc;
+  --ds-tint-purple: #32283b; --ds-color-purple: #bd9ada;
+  --ds-tag-red-bg: #533039; --ds-tag-red-text: #ffccd2;
+  --ds-tint-red: #3f292f; --ds-color-red: #f99196;
+}
+
+:root {
+
+  --ds-page-full-max: 1600px;
+  --ds-rail-width: 320px;
+  --ds-split-list-width: 320px;
   --ds-topbar-height: 45px;
   --ds-row-table: 36px;
   --ds-row-tree: 28px;
   --ds-row-prop: 34px;
   --ds-row-touch: 44px;
-  --ds-page-pad-x: 32px;               /* .nk-page.full side padding ≥1280px */
+  --ds-page-pad-x: 32px;
 
-  /* ---- Spacing (4px grid) ---- */
+
   --ds-space-0-5: 2px;
   --ds-space-1: 4px;
   --ds-space-1-5: 6px;
@@ -39,78 +106,73 @@
   --ds-space-24: 96px;
   --ds-space-30: 120px;
 
-  /* ---- Radius ---- */
+
   --ds-radius-tag: 3px;
-  --ds-radius-control: var(--nk-radius); /* 6px */
+  --ds-radius-control: var(--ds-radius);
   --ds-radius-card: 8px;
   --ds-radius-popover: 10px;
   --ds-radius-overlay: 12px;
   --ds-radius-round: 9999px;
 
-  /* ---- Type scale ---- */
-  --ds-font: var(--nk-font);
-  --ds-font-mono: var(--nk-font-mono);
-  --ds-text-page-title: 700 40px/1.2 var(--nk-font);
-  --ds-text-peek-title: 700 32px/1.2 var(--nk-font);
-  --ds-text-h1: 600 30px/1.3 var(--nk-font);
-  --ds-text-h2: 600 24px/1.3 var(--nk-font);
-  --ds-text-h3: 600 20px/1.3 var(--nk-font);
-  --ds-text-body: 400 16px/1.5 var(--nk-font);
-  --ds-text-ui: 400 14px/20px var(--nk-font);
-  --ds-text-ui-medium: 500 14px/20px var(--nk-font);
-  --ds-text-meta: 400 12px/16px var(--nk-font);
-  --ds-text-section-label: 500 12px/16px var(--nk-font);
-  --ds-text-badge: 500 11px/14px var(--nk-font);
 
-  /* ---- Motion ---- */
+  --ds-text-page-title: 700 40px/1.2 var(--ds-font);
+  --ds-text-peek-title: 700 32px/1.2 var(--ds-font);
+  --ds-text-h1: 600 30px/1.3 var(--ds-font);
+  --ds-text-h2: 600 24px/1.3 var(--ds-font);
+  --ds-text-h3: 600 20px/1.3 var(--ds-font);
+  --ds-text-body: 400 16px/1.5 var(--ds-font);
+  --ds-text-ui: 400 14px/20px var(--ds-font);
+  --ds-text-ui-medium: 500 14px/20px var(--ds-font);
+  --ds-text-meta: 400 12px/16px var(--ds-font);
+  --ds-text-section-label: 500 12px/16px var(--ds-font);
+  --ds-text-badge: 500 11px/14px var(--ds-font);
+
+
   --ds-ease: ease;
   --ds-ease-out: cubic-bezier(.2, .8, .25, 1);
   --ds-dur-hover: .12s;
   --ds-dur-overlay: .18s;
   --ds-dur-panel: .24s;
 
-  /* ======================================================================
-     Semantic colour mapping (DESIGN.md §2.2). Use these in code, e.g.
-     background: var(--ds-stage-qualified-bg); color: var(--ds-stage-qualified-text)
-     ====================================================================== */
 
-  /* Stage */
-  --ds-stage-prospect-bg: var(--nk-tag-gray-bg);         --ds-stage-prospect-text: var(--nk-tag-gray-text);
-  --ds-stage-contacted-bg: var(--nk-tag-brown-bg);       --ds-stage-contacted-text: var(--nk-tag-brown-text);
-  --ds-stage-visited-bg: var(--nk-tag-orange-bg);        --ds-stage-visited-text: var(--nk-tag-orange-text);
-  --ds-stage-qualified-bg: var(--nk-tag-yellow-bg);      --ds-stage-qualified-text: var(--nk-tag-yellow-text);
-  --ds-stage-onboarded-bg: var(--nk-tag-blue-bg);        --ds-stage-onboarded-text: var(--nk-tag-blue-text);
-  --ds-stage-activated-bg: var(--nk-tag-purple-bg);      --ds-stage-activated-text: var(--nk-tag-purple-text);
-  --ds-stage-subscribed-bg: var(--nk-tag-green-bg);      --ds-stage-subscribed-text: var(--nk-tag-green-text);
-  --ds-stage-not-interested-bg: var(--nk-tag-red-bg);    --ds-stage-not-interested-text: var(--nk-tag-red-text);
-  --ds-stage-on-hold-bg: var(--nk-tag-gray-bg);          --ds-stage-on-hold-text: var(--nk-tag-gray-text);
-  --ds-stage-churned-bg: var(--nk-tag-red-bg);           --ds-stage-churned-text: var(--nk-tag-red-text);
 
-  /* Priority */
-  --ds-priority-critical-bg: var(--nk-tag-red-bg);       --ds-priority-critical-text: var(--nk-tag-red-text);
-  --ds-priority-high-bg: var(--nk-tag-orange-bg);        --ds-priority-high-text: var(--nk-tag-orange-text);
-  --ds-priority-medium-bg: var(--nk-tag-yellow-bg);      --ds-priority-medium-text: var(--nk-tag-yellow-text);
-  --ds-priority-low-bg: var(--nk-tag-gray-bg);           --ds-priority-low-text: var(--nk-tag-gray-text);
 
-  /* Qualification */
-  --ds-qual-unqualified-bg: var(--nk-tag-gray-bg);       --ds-qual-unqualified-text: var(--nk-tag-gray-text);
-  --ds-qual-qualified-bg: var(--nk-tag-green-bg);        --ds-qual-qualified-text: var(--nk-tag-green-text);
-  --ds-qual-disqualified-bg: var(--nk-tag-red-bg);       --ds-qual-disqualified-text: var(--nk-tag-red-text);
+  --ds-stage-prospect-bg: var(--ds-tag-gray-bg);         --ds-stage-prospect-text: var(--ds-tag-gray-text);
+  --ds-stage-contacted-bg: var(--ds-tag-brown-bg);       --ds-stage-contacted-text: var(--ds-tag-brown-text);
+  --ds-stage-visited-bg: var(--ds-tag-orange-bg);        --ds-stage-visited-text: var(--ds-tag-orange-text);
+  --ds-stage-qualified-bg: var(--ds-tag-yellow-bg);      --ds-stage-qualified-text: var(--ds-tag-yellow-text);
+  --ds-stage-onboarded-bg: var(--ds-tag-blue-bg);        --ds-stage-onboarded-text: var(--ds-tag-blue-text);
+  --ds-stage-activated-bg: var(--ds-tag-purple-bg);      --ds-stage-activated-text: var(--ds-tag-purple-text);
+  --ds-stage-subscribed-bg: var(--ds-tag-green-bg);      --ds-stage-subscribed-text: var(--ds-tag-green-text);
+  --ds-stage-not-interested-bg: var(--ds-tag-red-bg);    --ds-stage-not-interested-text: var(--ds-tag-red-text);
+  --ds-stage-on-hold-bg: var(--ds-tag-gray-bg);          --ds-stage-on-hold-text: var(--ds-tag-gray-text);
+  --ds-stage-churned-bg: var(--ds-tag-red-bg);           --ds-stage-churned-text: var(--ds-tag-red-text);
 
-  /* Task due state: text colours, not tags */
-  --ds-due-overdue: var(--nk-color-red);
-  --ds-due-today: var(--nk-color-orange);
-  --ds-due-upcoming: var(--nk-text);
-  --ds-due-none: var(--nk-text-tertiary);
-  --ds-due-done: var(--nk-text-tertiary);
 
-  /* Health score */
-  --ds-health-good: var(--nk-color-green);
-  --ds-health-fair: var(--nk-color-yellow);
-  --ds-health-poor: var(--nk-color-red);
+  --ds-priority-critical-bg: var(--ds-tag-red-bg);       --ds-priority-critical-text: var(--ds-tag-red-text);
+  --ds-priority-high-bg: var(--ds-tag-orange-bg);        --ds-priority-high-text: var(--ds-tag-orange-text);
+  --ds-priority-medium-bg: var(--ds-tag-yellow-bg);      --ds-priority-medium-text: var(--ds-tag-yellow-text);
+  --ds-priority-low-bg: var(--ds-tag-gray-bg);           --ds-priority-low-text: var(--ds-tag-gray-text);
 
-  /* Related rail and stage-path track */
-  --ds-rail-bg: var(--nk-bg-sidebar);
-  --ds-rail-border: var(--nk-border);
-  --ds-path-track: var(--nk-bg-callout);
+
+  --ds-qual-unqualified-bg: var(--ds-tag-gray-bg);       --ds-qual-unqualified-text: var(--ds-tag-gray-text);
+  --ds-qual-qualified-bg: var(--ds-tag-green-bg);        --ds-qual-qualified-text: var(--ds-tag-green-text);
+  --ds-qual-disqualified-bg: var(--ds-tag-red-bg);       --ds-qual-disqualified-text: var(--ds-tag-red-text);
+
+
+  --ds-due-overdue: var(--ds-color-red);
+  --ds-due-today: var(--ds-color-orange);
+  --ds-due-upcoming: var(--ds-text);
+  --ds-due-none: var(--ds-text-tertiary);
+  --ds-due-done: var(--ds-text-tertiary);
+
+
+  --ds-health-good: var(--ds-color-green);
+  --ds-health-fair: var(--ds-color-yellow);
+  --ds-health-poor: var(--ds-color-red);
+
+
+  --ds-rail-bg: var(--ds-bg-sidebar);
+  --ds-rail-border: var(--ds-border);
+  --ds-path-track: var(--ds-bg-callout);
 }

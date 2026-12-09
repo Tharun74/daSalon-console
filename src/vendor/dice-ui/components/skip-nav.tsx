@@ -1,0 +1,71 @@
+"use client";
+
+import type * as React from "react";
+
+import { mergeProps } from "@base-ui/react/merge-props";
+import { cn } from "@/vendor/dice-ui/cn";
+
+const MAIN_CONTENT_ID = "main-content";
+
+function SkipNav({
+  href = `#${MAIN_CONTENT_ID}`,
+  children = "Skip to content",
+  className,
+  ...props
+}: React.ComponentProps<"a">) {
+  return (
+    <a
+      data-slot="skip-nav"
+      {...mergeProps<"a">(
+        {
+          href,
+          className: cn("cn-skip-nav", className),
+          onClick: (event) => {
+            if (event.defaultPrevented) return;
+            skipToTarget(event, href);
+          },
+        },
+        props,
+      )}
+    >
+      {children}
+    </a>
+  );
+}
+
+function skipToTarget(
+  event: React.MouseEvent<HTMLAnchorElement>,
+  href: string,
+) {
+  const target = getTarget(href);
+  if (!target) return;
+
+  event.preventDefault();
+  if (target.tabIndex < 0 && !target.hasAttribute("tabindex")) {
+    makeTemporarilyFocusable(target);
+  }
+  target.focus({ preventScroll: true });
+  target.scrollIntoView({ block: "start" });
+}
+
+function makeTemporarilyFocusable(target: HTMLElement) {
+  const outline = target.style.outline;
+
+  target.tabIndex = -1;
+  target.style.outline = "none";
+  target.addEventListener(
+    "blur",
+    () => {
+      target.removeAttribute("tabindex");
+      target.style.outline = outline;
+    },
+    { once: true },
+  );
+}
+
+function getTarget(href: string) {
+  if (!href.startsWith("#") || href.length < 2) return null;
+  return document.getElementById(decodeURIComponent(href.slice(1)));
+}
+
+export { SkipNav, MAIN_CONTENT_ID };

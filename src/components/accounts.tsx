@@ -1,7 +1,11 @@
 "use client";
 
-import { Fragment, useMemo, useState } from "react";
-import { ArrowDownUp, ArrowUpRight, Building2, CalendarDays, ChevronLeft, ChevronRight, ChevronDown, Columns3, Filter, LayoutGrid, List, Plus, Save, Table2 } from "lucide-react";
+import { ActionBarItem, Board, BulkActions, Button, ControlPopover, FilterPicker, Picker } from "./ui";
+import { DataTable, type RecordColumn } from "@/vendor/tablecn/data-table";
+import { CheckboxGroup, CheckboxGroupItem, CheckboxGroupList } from "@/vendor/dice-ui/ui/checkbox-group";
+
+import { useMemo, useState } from "react";
+import { ArrowDownUp, ArrowUpRight, Building2, CalendarDays, ChevronLeft, ChevronRight, Columns3, LayoutGrid, List, Plus, Save, Table2 } from "lucide-react";
 import { defaultView, priorities, qualifications, stages, type Stage } from "@/data/model";
 import { canAssign, canStage, type AccountSummary } from "@/data/repository";
 import { formatDate, localDate, dayMs } from "@/data/time";
@@ -29,9 +33,9 @@ export function CalendarView({items,onSelect}:{items:{id:string;title:string;at:
     byDay.set(day,[...(byDay.get(day)??[]),item]);
   }
   return <section className="ds-calendar" aria-label="Calendar">
-    <header className="calendar-toolbar"><strong>{title}</strong><div className="ds-inline"><button className="nk-btn secondary small" onClick={()=>setOffset(0)}>Today</button>
-      <button className="nk-btn ghost small icon-btn" aria-label="Previous month" onClick={()=>setOffset(x=>x-1)}><ChevronLeft size={16}/></button>
-      <button className="nk-btn ghost small icon-btn" aria-label="Next month" onClick={()=>setOffset(x=>x+1)}><ChevronRight size={16}/></button></div></header>
+    <header className="calendar-toolbar"><strong>{title}</strong><div className="ds-inline"><Button className="ds-button secondary small" onClick={()=>setOffset(0)}>Today</Button>
+      <Button className="ds-button ghost small icon-btn" aria-label="Previous month" onClick={()=>setOffset(x=>x-1)}><ChevronLeft size={16}/></Button>
+      <Button className="ds-button ghost small icon-btn" aria-label="Next month" onClick={()=>setOffset(x=>x+1)}><ChevronRight size={16}/></Button></div></header>
     <div className="calendar-grid">{["Sun","Mon","Tue","Wed","Thu","Fri","Sat"].map(d=><div className="calendar-day-name" key={d}>{d}</div>)}
       {Array.from({length:42},(_,i)=>{
         const d=new Date(start+i*dayMs);
@@ -92,7 +96,6 @@ function AccountName({account}:{account:AccountSummary}) {
 export function AccountsPage() {
   const {data,href,repo,go,query,open,peek,run}=useConsole();
   const [selected,setSelected]=useState<string[]>([]);
-  const [popover,setPopover]=useState("");
   const records=useAccountList();
   const params=href.searchParams;
   const view=params.get("view")??"default";
@@ -109,7 +112,6 @@ export function AccountsPage() {
   const selection=selected.filter(id=>records.some(a=>a.id===id));
   const baseTitle=saved?.name??starterViews.find(([id])=>id===view)?.[1]??defaultView[data.user.role];
   const setFilter=(key:string,value:string)=>query({[key]:value,page:undefined},key==="q");
-  function toggle(id:string) {setSelected(list=>list.includes(id)?list.filter(x=>x!==id):[...list,id]);}
   function extractCsv(){
     const header=["Account","Stage","Priority","Qualification","Country","City","Pincode","Owner","Phone"];
     const csvCell=(raw:string)=>{
@@ -129,15 +131,60 @@ export function AccountsPage() {
     return "";
   }
   const groups=[...new Set(rows.map(groupLabel))];
+  const fields: RecordColumn<AccountSummary>[] = [
+    { id: "account", label: "Account", cell: account => <AccountName account={account}/> },
+    { id: "stage", label: "Stage", cell: account => <InlineSelect label="Stage" value={account.stage} options={stages} disabled={!canStage(data.user)}
+      changed={stage => open({kind:"account", id:account.id, action:"stage", type:stage})}/> },
+    { id: "priority", label: "Priority", cell: account => <InlineSelect label="Priority" value={account.priority} options={priorities} disabled={!canStage(data.user)}
+      changed={priority => run(() => repo.saveAccount({...account,priority},account.id),"Priority updated.")}/> },
+    { id: "qualified", label: "Qualified", cell: account => <InlineSelect label="Qualified" value={account.qualification} options={qualifications} disabled={!canStage(data.user)}
+      changed={qualification => qualification === "Disqualified" ? open({kind:"account",id:account.id,action:"disqualify"}) : run(() => repo.saveAccount({...account,qualification},account.id),"Qualification updated.")}/> },
+    { id: "next-task", label: "Next task", cell: account => account.nextTask ? <span className="table-task"><strong>{account.nextTask.title}</strong><Due task={account.nextTask}/></span> : <span className="muted">—</span> },
+    { id: "last-touch", label: "Last touch", cell: account => {
+      const touch = account.lastTouch;
+      const labels: Record<string, string> = { note: "Note", visit: "Visit", stage: "Stage change", task: "Task" };
+      return <span className="table-task">{touch ? <><strong>{labels[touch.type] ?? touch.type}</strong><small>{formatDate(touch.at, data.timezone)}</small></> : "—"}</span>;
+    } },
+    { id: "owner", label: "Owner", cell: account => canAssign(data.user) ? <Button className="ds-button ghost small owner-btn" onClick={() => open({kind:"account",id:account.id,action:"assign"})} aria-label={"Change owner for "+account.name}><Person id={account.feId}/></Button> : <Person id={account.feId}/> },
+    { id: "pincode", label: "Pincode", cell: account => <span className="meta">{account.pincode}</span> },
+    { id: "city", label: "City", cell: account => account.city },
+  ];
+  const extraFields: Record<(typeof additional)[number], (account: AccountSummary) => React.ReactNode> = {
+    Tier: account => account.tier ?? "—",
+    Health: account => account.healthScore ?? "—",
+    Subscription: account => <Tag>{account.subscription}</Tag>,
+    BA: account => <Person id={account.baId}/>,
+    TC: account => <Person id={account.tcId}/>,
+    RM: account => <Person id={account.rmId}/>,
+    Phone: account => account.phones[0]?.e164 ?? "—",
+    Website: account => account.website ?? "—",
+    Instagram: account => account.instagram ?? "—",
+    Created: account => formatDate(account.createdAt, data.timezone),
+  };
+  for (const column of columns) {
+    if (!additional.includes(column as (typeof additional)[number])) continue;
+    fields.push({id: column, label: column, cell: extraFields[column as (typeof additional)[number]]});
+  }
+  function footer(previous: () => void, next: () => void, canPrevious: boolean, canNext: boolean) {
+    return <div className="db-footer">
+      <Button className="ds-button ghost small" onClick={() => open({kind:"account"})}><Plus size={14}/> New account</Button>
+      <div className="ds-inline"><span className="meta" aria-live="polite">{records.length ? String(page*pageSize+1) + "–" + Math.min((page+1)*pageSize,records.length) : "0"} of {records.length}</span>
+        <Button className="ds-button ghost small icon-btn" onClick={previous} disabled={!canPrevious} aria-label="Previous page"><ChevronLeft size={16}/></Button>
+        <Button className="ds-button ghost small icon-btn" onClick={next} disabled={!canNext} aria-label="Next page"><ChevronRight size={16}/></Button>
+      </div>
+    </div>;
+  }
   return <div className="ds-page accounts-page">
     <header className="page-heading"><div><div className="heading-line"><span className="page-glyph"><Building2 size={23}/></span><h1>Accounts</h1></div>
-      <p>Salon records, owners and next steps.</p></div><button className="nk-btn primary" onClick={()=>open({kind:"account"})}><Plus size={16}/> New account</button></header>
+      <p>Salon records, owners and next steps.</p></div><Button className="ds-button primary" onClick={()=>open({kind:"account"})}><Plus size={16}/> New account</Button></header>
     <div className="view-header">
       <div className="ds-inline view-name"><span className="ds-section-label">View</span>
-        <label className="view-select"><select aria-label="Saved view" value={view} onChange={e=>{setSelected([]);go("/accounts?view="+encodeURIComponent(e.target.value));}}><option value="default">{defaultView[data.user.role]}</option>{starterViews.map(([id,label])=><option value={id} key={id}>{label}</option>)}{data.views.map(v=><option value={v.id} key={v.id}>{v.name}</option>)}</select><ChevronDown size={13}/></label>
+        <Picker className="saved-view-picker" label="Saved view" value={view}
+          options={[{id:"default",name:defaultView[data.user.role]}, ...starterViews.map(([id,name]) => ({id,name})), ...data.views]}
+          onChange={next => { if (next) { setSelected([]); go("/accounts?view="+encodeURIComponent(next)); } }}/>
         <span className="result-count">{records.length} {records.length===1?"account":"accounts"}</span>
       </div>
-      <div className="ds-inline"><button className="nk-btn ghost small" onClick={()=>open({kind:"view",id:saved?.id})}><Save size={14}/> Save view</button></div>
+      <div className="ds-inline"><Button className="ds-button ghost small" onClick={()=>open({kind:"view",id:saved?.id})}><Save size={14}/> Save view</Button></div>
     </div>
     <div className="db-surface">
       <div className="db-controls">
@@ -146,60 +193,60 @@ export function AccountsPage() {
         </div>
         <div className="db-tools">
           <SearchBox value={search} onChange={v=>setFilter("q",v)} placeholder="Search accounts"/>
-          <div className="db-tool"><button className="nk-btn ghost small" aria-expanded={popover==="filter"} onClick={()=>setPopover(popover==="filter"?"":"filter")}><Filter size={15}/> <span>Filter</span></button>
-            {popover==="filter"&&<div className="ds-pop"><label>Stage<select className="nk-select" value={stage} onChange={e=>setFilter("stage",e.target.value)}><option value="">All stages</option>{stages.map(x=><option key={x}>{x}</option>)}</select></label><label>Priority<select className="nk-select" value={priority} onChange={e=>setFilter("priority",e.target.value)}><option value="">All priorities</option><option value="urgent">High or Critical</option>{priorities.map(x=><option key={x}>{x}</option>)}</select></label><button className="nk-btn secondary small" onClick={()=>setPopover("")}>Done</button></div>}
-          </div>
-          <div className="db-tool"><button className="nk-btn ghost small" aria-expanded={popover==="sort"} onClick={()=>setPopover(popover==="sort"?"":"sort")}><ArrowDownUp size={15}/> <span>Sort</span></button>
-            {popover==="sort"&&<div className="ds-pop">{[["default","Default"],["name","Account name"],["due","Next task"],["recent","Recently updated"],["priority","Priority"]].map(([id,label])=><button className="nk-btn ghost small" key={id} onClick={()=>{setFilter("sort",id);setPopover("");}}>{label}</button>)}</div>}
-          </div>
-          <div className="db-tool"><button className="nk-btn ghost small icon-btn" aria-label="Group and columns" title="Group and columns" aria-expanded={popover==="columns"} onClick={()=>setPopover(popover==="columns"?"":"columns")}><Columns3 size={16}/></button>
-            {popover==="columns"&&<div className="ds-pop"><label>Group by<select className="nk-select" value={group} onChange={e=>setFilter("group",e.target.value)}><option value="">None</option><option value="stage">Stage</option><option value="country">Country</option><option value="owner">Owner</option></select></label>{additional.map(c=><label key={c} className="ds-inline"><input type="checkbox" checked={columns.includes(c)} onChange={()=>setFilter("columns",(columns.includes(c)?columns.filter(x=>x!==c):[...columns,c]).join(","))}/>{c}</label>)}<button className="nk-btn secondary small" onClick={()=>setPopover("")}>Done</button></div>}
-          </div>
+          <FilterPicker label="Stage filter" value={stage} onChange={value => setFilter("stage",value)} options={[{id:"",name:"All stages"},...stages]} showValue={false}/>
+          <FilterPicker label="Priority filter" value={priority} onChange={value => setFilter("priority",value)} options={[{id:"",name:"All priorities"},{id:"urgent",name:"High or Critical"},...priorities]} showValue={false}/>
+          <FilterPicker label="Sort accounts" value={params.get("sort")??saved?.sort??"default"} onChange={x => setFilter("sort",x||"default")}
+            triggerClassName="ds-button ghost small" triggerContent={<><ArrowDownUp size={15}/> Sort</>}
+            options={[{id:"default",name:"Default"},{id:"name",name:"Account name"},{id:"due",name:"Next task"},{id:"recent",name:"Recently updated"},{id:"priority",name:"Priority"}]}/>
+          <ControlPopover trigger={<Button className="ds-button ghost small icon-btn" type="button" aria-label="Group and columns" title="Group and columns"><Columns3 size={16}/></Button>}>
+            <FilterPicker label="Group by" value={group} onChange={x => setFilter("group",x)} options={[{id:"",name:"No grouping"},{id:"stage",name:"Stage"},{id:"country",name:"Country"},{id:"owner",name:"Owner"}]}/>
+            <CheckboxGroup value={columns} onValueChange={values => setFilter("columns", values.join(","))} aria-label="Visible columns">
+              <CheckboxGroupList>{additional.map(column => <CheckboxGroupItem key={column} value={column}>{column}</CheckboxGroupItem>)}</CheckboxGroupList>
+            </CheckboxGroup>
+          </ControlPopover>
         </div>
       </div>
       {(stage||priority||group)&&<div className="active-filters">
-        {stage&&<button className="nk-btn secondary small" onClick={()=>setFilter("stage","")}>Stage · {stage} ×</button>}
-        {priority&&<button className="nk-btn secondary small" onClick={()=>setFilter("priority","")}>Priority · {priority==="urgent"?"High or Critical":priority} ×</button>}
-        {group&&<button className="nk-btn secondary small" onClick={()=>setFilter("group","")}>Group · {group} ×</button>}
+        {stage&&<Button className="ds-button secondary small" onClick={()=>setFilter("stage","")}>Stage · {stage} ×</Button>}
+        {priority&&<Button className="ds-button secondary small" onClick={()=>setFilter("priority","")}>Priority · {priority==="urgent"?"High or Critical":priority} ×</Button>}
+        {group&&<Button className="ds-button secondary small" onClick={()=>setFilter("group","")}>Group · {group} ×</Button>}
       </div>}
       {records.length===0?<Empty title="No matching accounts" detail="Change your search or filters to see more records." action={()=>{go("/accounts?view=default&priority=");}} label="Clear filters"/>:
-      mode==="board"?<div className="ds-board" aria-label="Accounts grouped by stage">{stages.map(stage=><section key={stage}
-        onDragOver={e=>{if(canStage(data.user))e.preventDefault();}}
-        onDrop={e=>{e.preventDefault();const id=e.dataTransfer.getData("text/plain");if(id)run(()=>repo.setStage(id,stage),"Stage updated.");}}>
-        <header><Tag>{stage}</Tag><span>{records.filter(a=>a.stage===stage).length}</span></header>
-        {records.filter(a=>a.stage===stage).map(a=><button key={a.id} className="board-record" draggable={canStage(data.user)} onDragStart={e=>e.dataTransfer.setData("text/plain",a.id)} onClick={()=>peek("account",a.id)}><span className="ds-inline"><VenueMark account={a}/><strong>{a.name}</strong></span><span className="ds-inline"><Tag>{a.priority}</Tag>{a.nextTask&&<Due task={a.nextTask}/>}</span><Person id={a.feId}/></button>)}
-        <button className="nk-btn ghost small" onClick={()=>open({kind:"account"})}><Plus size={14}/> New account</button>
-      </section>)}</div>:
+      mode==="board"?<Board lanes={stages} items={records} getLane={account => account.stage} getLabel={account => account.name}
+        canMove={() => canStage(data.user)} move={(account, stage) => open({kind:"account",id:account.id,action:"stage",type:stage})}
+        renderLane={(stage, count) => <header><Tag>{stage}</Tag><span>{count}</span></header>}
+        renderCard={account => <button className="board-card-action" type="button" onClick={() => peek("account",account.id)}>
+          <span className="ds-inline"><VenueMark account={account}/><strong>{account.name}</strong></span>
+          <span className="ds-inline"><Tag>{account.priority}</Tag>{account.nextTask && <Due task={account.nextTask}/>}</span><Person id={account.feId}/>
+        </button>}
+        footer={<Button className="ds-button ghost small" onClick={() => open({kind:"account"})}><Plus size={14}/> New account</Button>}
+        label="Accounts grouped by stage"/>:
       mode==="calendar"?<CalendarView items={records.flatMap(a=>{
         const next=a.nextTask?.dueAt??data.visits.filter(v=>v.accountId===a.id&&v.status==="Scheduled").map(v=>v.scheduledAt).sort()[0];
         return next?[{id:a.id,title:a.name,at:next}]:[];
       })} onSelect={id=>peek("account",id)}/>:
-      mode==="list"?<div className="summary-list">{groups.map(groupName=><section key={groupName}>{groupName&&<h3>{groupName}</h3>}{rows.filter(a=>groupLabel(a)===groupName).map(a=><div className="summary-row" key={a.id}><AccountName account={a}/><Tag>{a.stage}</Tag><Tag>{a.priority}</Tag>{a.nextTask&&<Due task={a.nextTask}/>}<Person id={a.feId}/><button className="nk-btn ghost small icon-btn" title="Open account" onClick={()=>go(accountsRoute(a.id))}><ArrowUpRight size={16}/></button></div>)}</section>)}</div>:
-      <div className="table-wrap"><table className="ds-data-table">
-        <thead><tr>
-          <th className="select-col"><input type="checkbox" aria-label="Select displayed accounts" checked={rows.length>0&&rows.every(a=>selection.includes(a.id))} onChange={e=>setSelected(e.target.checked?[...new Set([...selected,...rows.map(a=>a.id)])]:selected.filter(id=>!rows.some(a=>a.id===id)))}/></th>
-          <th>Account</th><th>Stage</th><th>Priority</th><th>Qualified</th><th>Next task</th><th>Last touch</th><th>Owner</th><th>Pincode</th><th>City</th>{columns.map(c=><th key={c}>{c}</th>)}
-        </tr></thead>
-        <tbody>{groups.map(groupName=><Fragment key={groupName}>{groupName&&<tr className="table-group"><th colSpan={10+columns.length}>{groupName}</th></tr>}{rows.filter(a=>groupLabel(a)===groupName).map(a=><tr key={a.id} className={selection.includes(a.id)?"selected":""} onClick={()=>peek("account",a.id)}>
-          <td onClick={e=>e.stopPropagation()}><input aria-label={"Select "+a.name} type="checkbox" checked={selection.includes(a.id)} onChange={()=>toggle(a.id)}/></td>
-          <td onClick={e=>e.stopPropagation()}><AccountName account={a}/></td>
-          <td onClick={e=>e.stopPropagation()}><InlineSelect label="Stage" value={a.stage} options={stages} disabled={!canStage(data.user)} changed={stage=>open({kind:"account",id:a.id,action:"stage",type:stage})}/></td>
-          <td onClick={e=>e.stopPropagation()}><InlineSelect label="Priority" value={a.priority} options={priorities} disabled={!canStage(data.user)} changed={priority=>run(()=>repo.saveAccount({...a,priority},a.id),"Priority updated.")}/></td>
-          <td onClick={e=>e.stopPropagation()}><InlineSelect label="Qualified" value={a.qualification} options={qualifications} disabled={!canStage(data.user)} changed={qualification=>qualification==="Disqualified"?open({kind:"account",id:a.id,action:"disqualify"}):run(()=>repo.saveAccount({...a,qualification},a.id),"Qualification updated.")}/></td>
-          <td>{a.nextTask?<span className="table-task"><strong>{a.nextTask.title}</strong><Due task={a.nextTask}/></span>:<span className="muted">—</span>}</td>
-          <td><span className="table-task">{a.lastTouch?<><strong>{a.lastTouch.type==="note"?"Note":a.lastTouch.type==="visit"?"Visit":a.lastTouch.type==="stage"?"Stage change":a.lastTouch.type==="task"?"Task":a.lastTouch.type}</strong><small>{formatDate(a.lastTouch.at,data.timezone)}</small></>:"—"}</span></td>
-          <td onClick={e=>e.stopPropagation()}>{canAssign(data.user)?<button className="nk-btn ghost small owner-btn" onClick={()=>open({kind:"account",id:a.id,action:"assign"})} aria-label={"Change owner for "+a.name}><Person id={a.feId}/></button>:<Person id={a.feId}/>}</td>
-          <td className="meta">{a.pincode}</td><td>{a.city}</td>
-          {columns.map(c=><td key={c}>{c==="Subscription"?<Tag>{a.subscription}</Tag>:c==="BA"?<Person id={a.baId}/>:c==="TC"?<Person id={a.tcId}/>:c==="RM"?<Person id={a.rmId}/>:c==="Health"?a.healthScore??"—":c==="Tier"?a.tier??"—":c==="Phone"?a.phones[0]?.e164??"—":c==="Website"?a.website??"—":c==="Instagram"?a.instagram??"—":formatDate(a.createdAt,data.timezone)}</td>)}
-        </tr>)}</Fragment>)}</tbody>
-      </table></div>}
-      {["table","list"].includes(mode)&&<div className="db-footer"><button className="nk-btn ghost small" onClick={()=>open({kind:"account"})}><Plus size={14}/> New account</button><div className="ds-inline"><span className="meta">{records.length?String(page*pageSize+1)+"–"+Math.min((page+1)*pageSize,records.length):"0"} of {records.length}</span><button className="nk-btn ghost small icon-btn" onClick={()=>query({page:String(page-1)})} disabled={page===0} aria-label="Previous page"><ChevronLeft size={16}/></button><button className="nk-btn ghost small icon-btn" onClick={()=>query({page:String(page+1)})} disabled={page===pageCount-1} aria-label="Next page"><ChevronRight size={16}/></button></div></div>}
+      mode==="list"?<div className="summary-list">{groups.map(groupName=><section key={groupName}>{groupName&&<h3>{groupName}</h3>}{rows.filter(a=>groupLabel(a)===groupName).map(a=><div className="summary-row" key={a.id}><AccountName account={a}/><Tag>{a.stage}</Tag><Tag>{a.priority}</Tag>{a.nextTask&&<Due task={a.nextTask}/>}<Person id={a.feId}/><Button className="ds-button ghost small icon-btn" title="Open account" onClick={()=>go(accountsRoute(a.id))}><ArrowUpRight size={16}/></Button></div>)}</section>)}</div>:
+      <DataTable records={records} fields={fields} label="Accounts" groupBy={groupLabel}
+        selection={selected} onSelectionChange={setSelected} rowLabel={account => account.name} onRowClick={account => peek("account",account.id)}
+        pagination={{pageIndex:page,pageSize}} onPageChange={index => query({page:String(index)})}
+        footer={({ previous, next, canPrevious, canNext }) => footer(previous,next,canPrevious,canNext)}/>}
+      {mode === "list" && footer(() => query({page:String(page-1)}), () => query({page:String(page+1)}), page > 0, page < pageCount-1)}
     </div>
-    {selection.length>0&&<div className="bulk-bar"><strong>{selection.length} selected</strong>{canAssign(data.user)&&<button className="nk-btn ghost small" onClick={()=>open({kind:"bulk",ids:selection,action:"assign-account"})}>Assign</button>}{canStage(data.user)&&<><button className="nk-btn ghost small" onClick={()=>open({kind:"bulk",ids:selection,action:"stage"})}>Stage</button><button className="nk-btn ghost small" onClick={()=>open({kind:"bulk",ids:selection,action:"account-priority"})}>Priority</button></>}<button className="nk-btn ghost small" onClick={()=>open({kind:"bulk",ids:selection,action:"add-tasks"})}>Add tasks</button><button className="nk-btn ghost small" onClick={extractCsv}>Export CSV</button><button className="nk-btn ghost small" onClick={()=>setSelected([])}>Clear</button></div>}
+    <BulkActions count={selection.length}>
+      {canAssign(data.user) && <ActionBarItem onClick={() => open({kind:"bulk",ids:selection,action:"assign-account"})}>Assign</ActionBarItem>}
+      {canStage(data.user) && <>
+        <ActionBarItem onClick={() => open({kind:"bulk",ids:selection,action:"stage"})}>Stage</ActionBarItem>
+        <ActionBarItem onClick={() => open({kind:"bulk",ids:selection,action:"account-priority"})}>Priority</ActionBarItem>
+      </>}
+      <ActionBarItem onClick={() => open({kind:"bulk",ids:selection,action:"add-tasks"})}>Add tasks</ActionBarItem>
+      <ActionBarItem onClick={extractCsv}>Export CSV</ActionBarItem>
+      <ActionBarItem onClick={() => setSelected([])}>Clear</ActionBarItem>
+    </BulkActions>
   </div>;
 }
 export function InlineSelect<T extends string>({label,value,options,changed,disabled=false}:{
   label:string;value:T;options:readonly T[];changed:(value:T)=>void;disabled?:boolean;
 }) {
-  return <span className="inline-select"><Tag>{value}</Tag>{!disabled&&<select aria-label={label} value={value} onChange={e=>changed(e.target.value as T)}>{options.map(x=><option key={x}>{x}</option>)}</select>}</span>;
+  return disabled ? <Tag>{value}</Tag> : <FilterPicker label={label} value={value} options={options}
+    onChange={next => { if (options.includes(next as T)) changed(next as T); }} inline triggerContent={<><Tag>{value}</Tag><span aria-hidden="true">⌄</span></>}/>;
 }
